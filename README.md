@@ -1,0 +1,108 @@
+<p align="center"><img src="docs/images/icon.png" width="112" alt="Gulal app icon"></p>
+
+<h1 align="center">Gulal</h1>
+
+<p align="center"><b>A free, open-source photo editor for Mac: a fast alternative to Adobe Lightroom, with the retouching you would open Photoshop for.</b></p>
+
+<p align="center">
+  <a href="https://github.com/deepankarkotnala/gulal/releases/latest"><b>⬇ Download for Mac (.dmg)</b></a> ·
+  <a href="docs/GUIDE.md">Guide</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-black">
+  <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20and%20later-black">
+  <img alt="Swift and Metal" src="https://img.shields.io/badge/Swift%20%2B%20Metal-native-orange">
+  <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
+</p>
+
+![Gulal with a before and after view of a landscape](docs/images/before-after.jpg)
+
+No subscription, no account, no upload. Everything, including the automatic masks and the noise reduction, runs on your own Mac.
+
+> Gulal was started by **[Deepankar Kotnala](https://github.com/deepankarkotnala)** as a contribution to the photographers' community. Use it, share it, and help make it better.
+
+## What it does
+
+| | |
+|---|---|
+| **Pick the best shots** | Groups similar photos, suggests the best of each series, points out closed eyes and missed focus. Stars, reject, compare two side by side |
+| **RAW and everything else** | Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, DNG/ProRAW and every other RAW macOS knows, plus JPEG, HEIC, PNG, TIFF, WebP and AVIF |
+| **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |
+| **100+ looks** | Wedding, portrait, cinematic, street, film and black & white, plus recipes in the style of Fujifilm's film simulations |
+| **Your Lightroom presets** | Imports `.xmp`, `.lrtemplate`, mobile `.dng` and `.zip` packs. Also `.cube` and `.3dl` LUTs |
+| **Match a photo** | Pick any picture whose colours you like, and Gulal builds a look from it |
+| **Automatic masks** | Sky, faces, skin, people and background in one click, plus gradients, circles, a brush, and background blur |
+| **Skin retouching** | Smooths every face at once and keeps the pores; brightens eyes, whitens teeth, removes spots |
+| **Remove things** | Paint roughly over a person or an object, and it is filled in |
+| **Noise reduction** | A neural network on the Neural Engine |
+| **Whole shoots** | Apply looks and edits to hundreds of photos, or even out light and skin colour across a set |
+| **Text** | Couple names, dates and signatures, with Hindi fonts included |
+| **Print and export** | Paper preview, watermark, borders; JPEG, 10-bit HEIC, 16-bit TIFF and PNG in sRGB, Display P3 or Adobe RGB |
+
+![The sky, found automatically and shown in red](docs/images/masks.jpg)
+
+## Fast on Apple Silicon
+
+Gulal is written in Swift with its own Metal engine. Measured on a MacBook Pro with M1 Pro and 16 GB, with 26-megapixel photos:
+
+- **About 25 photos a second** checked for focus, closed eyes and similar shots
+- **About 2 seconds** for neural noise reduction, once per photo; after that the sliders are live
+- **About 0.4 GB of memory** at rest and 1 GB while editing (exports can briefly take up to 2.7 GB)
+
+## Install
+
+1. [Download the latest `.dmg`](https://github.com/deepankarkotnala/gulal/releases/latest) and drag **Gulal** into **Applications**.
+2. Open it once. macOS says it can't check the app, because Gulal isn't notarised by Apple yet (that needs a paid developer account).
+3. Go to **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. You only do this once.
+
+Only do this for apps you trust. All of Gulal's code is here to read, each release lists the SHA-256 checksum of its download, and you can [build it yourself](#build-it-yourself) instead.
+
+**Needs** a Mac with an M-series chip (M1 or later) and macOS 14 or later (tested on macOS 27). Intel Macs aren't supported.
+
+## How it compares
+
+| | Gulal | Lightroom | Photoshop |
+|---|---|---|---|
+| Price | Free | Subscription | Subscription |
+| Open source | Yes | No | No |
+| RAW, light, colour, curves | Yes | Yes | Yes |
+| Lightroom presets | Yes, [closely but not identically](docs/GUIDE.md#lightroom-presets-how-close-they-get) | Yes | Yes, in Camera Raw |
+| Automatic sky and people masks | Yes | Yes | Yes |
+| Skin retouching, object removal | Yes | Yes | Yes |
+| Albums, cloud sync, mobile apps | No | Yes | Partly |
+| Layers, compositing, generative fill | No | No | Yes |
+
+Need layers? [GIMP](https://www.gimp.org) and [Krita](https://krita.org) are free. Need Linux or Windows today? Have a look at [darktable](https://www.darktable.org) and [RawTherapee](https://www.rawtherapee.com).
+
+## Roadmap
+
+- [x] Mac app for Apple Silicon
+- [ ] Notarised download that opens without extra steps
+- [ ] Albums
+- [ ] **Windows version.** Planned, not started. The engine is written for Apple's Metal, so this is a big piece of work, and help is very welcome
+
+Missing something? [Open an issue](https://github.com/deepankarkotnala/gulal/issues).
+
+## Build it yourself
+
+```bash
+xcode-select --install          # Apple's developer tools, once
+git clone https://github.com/deepankarkotnala/gulal.git
+cd gulal
+./build.sh --install            # builds Gulal and copies it to Applications
+```
+
+More in [docs/DEVELOPING.md](docs/DEVELOPING.md).
+
+## See also
+
+**[Printery](https://github.com/deepankarkotnala/printery)**, the sister project: a free alternative to Epson Photo+ for printing photos on Mac so that they match the screen.
+
+## Licence
+
+© 2026 Deepankar Kotnala and contributors. Free software under the [GNU GPL v3](LICENSE) or later. Bundled fonts and models have [their own licences](THIRD_PARTY.md).
+
+Gulal is an independent project. It isn't affiliated with or endorsed by Adobe, Fujifilm, Google, Kodak, Apple or Epson; their names and product names belong to them and are used here only to describe compatibility and style.

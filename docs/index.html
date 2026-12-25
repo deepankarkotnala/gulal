@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gulal: free, open-source Lightroom alternative for Mac</title>
+<meta name="description" content="Gulal is a free, open-source photo editor for Apple Silicon Macs. RAW, Lightroom presets, automatic masks, skin retouching, object removal and noise reduction. No subscription, no upload.">
+<meta name="author" content="Deepankar Kotnala">
+<link rel="canonical" href="https://deepankarkotnala.github.io/gulal/">
+<link rel="icon" href="images/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Gulal: free, open-source Lightroom alternative for Mac">
+<meta property="og:description" content="Gulal is a free, open-source photo editor for Apple Silicon Macs. RAW, Lightroom presets, automatic masks, skin retouching, object removal and noise reduction. No subscription, no upload.">
+<meta property="og:url" content="https://deepankarkotnala.github.io/gulal/">
+<meta property="og:image" content="https://deepankarkotnala.github.io/gulal/images/social.jpg">
+<meta property="og:image:width" content="1280"><meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Gulal", "description": "Gulal is a free, open-source photo editor for Apple Silicon Macs. RAW, Lightroom presets, automatic masks, skin retouching, object removal and noise reduction. No subscription, no upload.", "url": "https://deepankarkotnala.github.io/gulal/", "image": "https://deepankarkotnala.github.io/gulal/images/social.jpg", "screenshot": "https://deepankarkotnala.github.io/gulal/images/before-after.jpg", "applicationCategory": "MultimediaApplication", "operatingSystem": "macOS 14 or later", "processorRequirements": "Apple Silicon (M1 or later)", "downloadUrl": "https://github.com/deepankarkotnala/gulal/releases/latest", "license": "https://www.gnu.org/licenses/gpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Deepankar Kotnala", "url": "https://github.com/deepankarkotnala"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is Gulal really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is free software under the GNU GPL v3: no subscription, no account, no limits."}}, {"@type": "Question", "name": "Can it replace Lightroom?", "acceptedAnswer": {"@type": "Answer", "text": "For picking, developing, masking, retouching and exporting photos on one Mac, yes. It has no albums, cloud sync or mobile apps."}}, {"@type": "Question", "name": "Can it replace Photoshop?", "acceptedAnswer": {"@type": "Answer", "text": "For skin retouching, removing objects and adding text, yes. It has no layers, compositing or generative fill."}}, {"@type": "Question", "name": "Do my Lightroom presets look the same?", "acceptedAnswer": {"@type": "Answer", "text": "Mobile .dng presets come very close. Presets that hold only slider values, such as .xmp, have the same character but aren't identical."}}, {"@type": "Question", "name": "Are my photos uploaded?", "acceptedAnswer": {"@type": "Answer", "text": "No. Everything runs on your Mac."}}, {"@type": "Question", "name": "Is there a Windows version?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. It is planned, but not started. Help from developers is very welcome."}}, {"@type": "Question", "name": "Why does macOS warn me about the app?", "acceptedAnswer": {"@type": "Answer", "text": "macOS shows a warning because the app isn't notarised by Apple, which needs a paid developer account. The complete source code is public, and every release lists the checksum of its download. You can also build it yourself."}}]}]</script>
+<style>
+:root{color-scheme:dark;--a:#f07a9e;--bg:#141416;--panel:#1d1d20;--line:#2e2e33;--dim:#a9a9b2}
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:#f3f3f5}
+a{color:var(--a)}
+main,footer{max-width:1080px;margin:auto;padding:0 16px}
+header{text-align:center;padding:64px 0 36px}
+header img{width:96px;height:96px}
+h1{font-size:clamp(2rem,5.4vw,3.4rem);line-height:1.12;letter-spacing:-.02em;margin:18px auto 14px;max-width:18em;text-wrap:balance}
+header p{color:var(--dim);max-width:38em;margin:0 auto 26px}
+.b{display:inline-block;padding:13px 26px;border-radius:10px;background:var(--a);color:#101012;font-weight:650;text-decoration:none;margin:4px}
+.b.s{background:none;color:#f3f3f5;border:1px solid var(--line)}
+.b:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
+small{display:block;color:var(--dim);margin-top:14px}
+.shot{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+h2{font-size:1.7rem;margin:72px 0 20px;letter-spacing:-.01em}
+ul.f{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px 32px}
+ul.f h3{font-size:1.05rem;margin-bottom:4px}
+ul.f p,details p{color:var(--dim)}
+ol{padding-left:1.3em} ol li{margin:8px 0}
+details{border-top:1px solid var(--line);padding:14px 0} summary{cursor:pointer;font-weight:600} details p{margin-top:8px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px;margin-top:16px}
+.by{margin-top:72px;padding:28px;background:var(--panel);border-radius:14px}
+footer{color:var(--dim);font-size:.87rem;padding-top:48px;padding-bottom:56px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img src="images/icon.png" alt="Gulal app icon" width="96" height="96">
+<h1>The free, open-source Lightroom alternative for Mac</h1>
+<p>Edit RAW photos, use your Lightroom presets, retouch skin and remove distractions. No subscription, no account, and no photo ever leaves your Mac.</p>
+<a class="b" href="https://github.com/deepankarkotnala/gulal/releases/latest">Download for Mac</a>
+<a class="b s" href="https://github.com/deepankarkotnala/gulal">Source on GitHub</a>
+<small>Free, GPL v3. For Macs with an M-series chip, macOS 14 or later.</small>
+</header>
+<img class="shot" src="images/before-after.jpg" alt="Gulal showing a landscape before and after an edit" width="1800" height="1088">
+
+<h2>What it does</h2>
+<ul class="f"><li><h3>Pick the best shots</h3><p>Groups similar photos, suggests the best one, and points out closed eyes and missed focus.</p></li><li><h3>Your Lightroom presets</h3><p>Imports .xmp, .lrtemplate and mobile .dng presets, and .cube LUTs.</p></li><li><h3>Automatic masks</h3><p>Sky, faces, skin, people and background in one click.</p></li><li><h3>Skin retouching</h3><p>Smooths every face at once, and keeps the pores.</p></li><li><h3>Remove things</h3><p>Paint roughly over a person or an object, and it is filled in.</p></li><li><h3>Neural noise reduction</h3><p>About 2 seconds for 26 megapixels on an M1 Pro, then live sliders.</p></li><li><h3>100+ looks</h3><p>Wedding, portrait, cinematic, street, film, black and white, and recipes in Fujifilm&#x27;s style.</p></li><li><h3>Whole shoots at once</h3><p>Apply edits to hundreds of photos, or even out light and skin colour across a set.</p></li><li><h3>Print and export</h3><p>Paper preview, watermark, borders, 16-bit TIFF, 10-bit HEIC, Display P3 and Adobe RGB.</p></li></ul>
+<h2>Install</h2>
+<ol>
+<li><a href="https://github.com/deepankarkotnala/gulal/releases/latest">Download the .dmg</a> and drag Gulal into Applications.</li>
+<li>Open it once. macOS says it can't check the app, because Gulal isn't notarised by Apple yet.</li>
+<li>Open System Settings → Privacy &amp; Security, scroll to Security, and click Open Anyway. You only do this once.</li>
+</ol>
+<h2>Questions</h2>
+<details><summary>Is Gulal really free?</summary><p>Yes. It is free software under the GNU GPL v3: no subscription, no account, no limits.</p></details><details><summary>Can it replace Lightroom?</summary><p>For picking, developing, masking, retouching and exporting photos on one Mac, yes. It has no albums, cloud sync or mobile apps.</p></details><details><summary>Can it replace Photoshop?</summary><p>For skin retouching, removing objects and adding text, yes. It has no layers, compositing or generative fill.</p></details><details><summary>Do my Lightroom presets look the same?</summary><p>Mobile .dng presets come very close. Presets that hold only slider values, such as .xmp, have the same character but aren&#x27;t identical.</p></details><details><summary>Are my photos uploaded?</summary><p>No. Everything runs on your Mac.</p></details><details><summary>Is there a Windows version?</summary><p>Not yet. It is planned, but not started. Help from developers is very welcome.</p></details><details><summary>Why does macOS warn me about the app?</summary><p>macOS shows a warning because the app isn&#x27;t notarised by Apple, which needs a paid developer account. The complete source code is public, and every release lists the checksum of its download. You can also build it yourself.</p></details>
+<section class="by"><p><b>Gulal was started by <a href="https://github.com/deepankarkotnala">Deepankar Kotnala</a> as a contribution to the photographers' community.</b> It is open source, and help is welcome: code, ideas, testing, or telling a photographer friend. <a href="https://github.com/deepankarkotnala/gulal/blob/main/CONTRIBUTING.md">How to contribute</a></p></section>
+</main>
+<footer>© 2026 Deepankar Kotnala and contributors. See also <a href="https://deepankarkotnala.github.io/printery/">Printery</a>, for printing photos. Gulal is independent and not affiliated with or endorsed by Adobe, Fujifilm or Apple. Pictures on this page are computer-drawn.</footer>
+</body>
+</html>
