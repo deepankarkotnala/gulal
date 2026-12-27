@@ -1,38 +1,37 @@
 import simd
 
-/// Looks in the manner of the film styles in Snapseed.
+/// Looks in the manner of classic films, and a few plain filters, under short codes: a letter or two, a number, and the film's speed.
 ///
-/// They were measured, not copied: screenshots show one photo in every style, so for each of them it is known what the same
-/// colours turn into. Gulal's own look model was fitted to that. The average difference from Snapseed's pictures is about 2 (ΔE 2000;
-/// about 1 is only just visible side by side). Greens and purples hardly occurred in the photo and follow their neighbours.
-enum SnapseedStyles {
-    /// Films come with a little grain, like in Snapseed.
+/// Gulal's own look model was fitted to sample pictures. Greens and purples hardly occurred in those and follow their neighbours.
+/// The names must stay free of brands: testNoLookCarriesABrandName checks that.
+enum FilmCodes {
+    /// Films come with a little grain.
     static let films: Set<String> = ["KP1", "KP2", "KG1", "KE1", "FS1", "FS2", "FP1", "AG1", "AS1", "PD1", "TC1"]
 
     /// Tone curve (6), warmth, tint, saturation, density, then red, orange, yellow, aqua and blue with hue, strength and lightness each,
     /// then the tints of shadows, middle tones and highlights. Black and white: tone curve and the share of red, green and blue.
     private static let measured: [(code: String, name: String, note: String, values: [Double])] = [
-        ("KP1", "KP1 Portra 400", "After Kodak Portra 400: soft colour, warm light, gentle contrast",
+        ("KP1", "KP1 400", "Portrait film: soft colour, warm light, gentle contrast",
          [0, 0.067, 0.359, 0.65, 0.855, 1, 7.778, -21.233, 0.759, 0.072, -5.413, 0.99, 1.028, -11.972, 1.039, 0.972, 2.343, 0.899, 0.915, 2.223, 0.964, 1.01, 3.75, 0.938, 1.009, -0.015, -0.009, -0.002, -0.003, 0.008, -0.006]),
-        ("KP2", "KP2 Portra 160", "After Kodak Portra 160: muted and slightly olive, for quiet portraits",
+        ("KP2", "KP2 160", "Portrait film: muted and slightly olive, for quiet portraits",
          [0, 0.101, 0.359, 0.661, 0.885, 1, 1.889, -2.234, 0.763, 0.116, -7.016, 0.968, 1.031, -5.699, 1.033, 0.959, 0.636, 1.044, 0.934, 0.143, 0.995, 1.005, -2.637, 0.804, 1.184, -0.022, 0.01, -0.008, 0.014, -0.001, 0.009]),
-        ("KG1", "KG1 Gold 200", "After Kodak Gold 200: bright, golden light and turquoise skies",
+        ("KG1", "KG1 200", "Holiday film: bright, golden light and turquoise skies",
          [0, 0.113, 0.403, 0.701, 0.913, 1, 22.899, -4.041, 0.847, 0.087, -3.927, 0.894, 0.904, -5.682, 0.984, 0.893, -3.074, 1.063, 0.958, -0.8, 1.005, 1.004, -7.005, 1.017, 1.019, 0.008, -0.002, -0.011, -0.006, -0.011, -0.012]),
-        ("KE1", "KE1 Ektachrome", "After Kodak Ektachrome E200: slide film with warm, rosy shadows",
+        ("KE1", "KE1 200", "Slide film with warm, rosy shadows",
          [0, 0.082, 0.375, 0.682, 0.901, 1, 4.949, -4.6, 0.84, 0.06, -9.163, 0.984, 0.976, -0.786, 1.034, 0.939, 5.531, 0.988, 0.938, -0.634, 0.997, 1.005, -14.345, 0.919, 1.047, 0.003, -0.005, 0.005, 0.002, 0.002, 0.001]),
-        ("FS1", "FS1 Superia 200", "After Fujifilm Superia 200: cool shadows with a hint of violet",
+        ("FS1", "FS1 200", "Everyday film: cool shadows with a hint of violet",
          [0, 0.07, 0.332, 0.652, 0.895, 1, -3.189, -5.03, 0.79, 0.124, -9.869, 1.067, 1.07, -7.919, 1.034, 0.951, 2.66, 0.971, 0.879, 0.245, 0.995, 1.003, 3.438, 0.926, 1.065, -0.015, -0.001, 0, 0, 0.004, -0.002]),
-        ("FS2", "FS2 Superia 800", "After Fujifilm Superia 800: a little warmer, with deep shadows",
+        ("FS2", "FS2 800", "Everyday film: a little warmer, with deep shadows",
          [0, 0.059, 0.35, 0.659, 0.897, 1, 5.606, -2.618, 0.867, 0.115, -6.091, 0.908, 0.995, -9.693, 0.888, 0.919, -4.05, 1.023, 0.938, -0.13, 1.004, 1.005, -5.476, 1.042, 1.056, -0.007, -0.003, -0.003, -0.002, 0.001, 0.008]),
-        ("FP1", "FP1 Pro 400H", "After Fujifilm Pro 400H: calm, close to the original",
+        ("FP1", "FP1 400", "Wedding film: calm, close to the original",
          [0, 0.082, 0.351, 0.639, 0.862, 1, 1.223, 0.078, 0.881, 0.102, -11.325, 1.034, 1.007, -9.984, 0.931, 0.948, 2.728, 0.911, 0.947, -0.159, 1.004, 1.002, -11.856, 1.218, 1.054, -0.014, -0.004, -0.002, -0.002, 0.005, -0.001]),
-        ("AG1", "AG1 Optima 200", "After Agfa Optima 200: bright and soft",
+        ("AG1", "AG1 200", "Everyday film: bright and soft",
          [0, 0.09, 0.386, 0.685, 0.899, 1, -0.634, 4.229, 0.817, 0.11, -7.181, 1, 0.883, -4.786, 1.006, 0.9, 1.194, 0.999, 0.953, 0.013, 1, 1.001, -3.985, 0.991, 1.087, -0.018, -0.009, -0.005, -0.003, 0.003, 0.003]),
-        ("AS1", "AS1 Scala 200", "After Agfa Scala 200: crisp black and white",
+        ("AS1", "AS1 200", "Slide film in crisp black and white",
          [0, 0.079, 0.353, 0.715, 0.931, 1, 0.186, 0.638, 0.139]),
-        ("PD1", "PD1 Polaroid 600", "After Polaroid 600: olive and faded, like an old instant picture",
+        ("PD1", "PD1 600", "Instant film: olive and faded, like an old party picture",
          [0.015, 0.134, 0.339, 0.578, 0.812, 1, 10.472, -4.579, 0.799, 0.173, -4.794, 0.855, 0.942, -1.562, 0.873, 0.944, -2.259, 1.049, 0.96, 0.575, 1.004, 0.997, 6.708, 1.065, 0.978, 0.002, 0.019, -0.003, 0.019, -0.004, -0.001]),
-        ("TC1", "TC1 Technicolor", "After Technicolor: blue skies and red roofs, like an old cinema print",
+        ("TC1", "TC1 Cinema", "Blue skies and red roofs, like an old cinema print",
          [0, 0.108, 0.353, 0.647, 0.898, 1, 10.032, -5.529, 0.942, 0.165, 17.395, 1.006, 0.957, -7.723, 0.981, 0.965, -28.936, 0.739, 0.982, -0.282, 1.036, 0.993, -12.783, 1.331, 0.949, -0.001, -0.009, -0.002, -0.007, 0.003, -0.01]),
         ("Y01", "Y01", "Brighter middle tones and calmer colour",
          [0, 0.114, 0.389, 0.693, 0.925, 1, 1.843, 0.658, 0.8, 0.137, -6.909, 0.962, 0.982, -6.891, 0.916, 0.939, -0.547, 1.02, 0.957, 0.007, 1.003, 1.002, -3.365, 1.142, 1.055, -0.009, 0.003, -0.002, 0.003, 0.002, 0.003]),
@@ -86,5 +85,5 @@ enum SnapseedStyles {
         return r
     }
 
-    static let looks: [BuiltInLook] = measured.map { BuiltInLook(id: "sn-" + $0.code, name: $0.name, group: "Snapseed film", note: $0.note, recipe: recipe($0.values)) }
+    static let looks: [BuiltInLook] = measured.map { BuiltInLook(id: "sn-" + $0.code, name: $0.name, group: "Film codes", note: $0.note, recipe: recipe($0.values)) }
 }

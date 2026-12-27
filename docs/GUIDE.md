@@ -62,17 +62,17 @@ Click a look, then press **↓** and **↑**. The photo changes at every step, t
 
 ## Fujifilm recipes
 
-- **Fujifilm style** holds 17 film simulations, from Provia and Velvia to Classic Neg. and Acros. They are Gulal's own versions in the manner of the camera's, not copies of Fujifilm's files.
+- **Camera film** holds 17 looks in the manner of the film simulations in Fujifilm cameras. They are Gulal's own versions, not copies of Fujifilm's files, and have names of their own: the initials and a plain word, such as **VV Vivid**, **CC Chrome** or **AC Mono**.
+- Recipes from the web use the camera's names. Gulal understands those and picks the matching film.
 - **Fujifilm recipe…** opens the settings of the camera: film, dynamic range, highlights, shadows, colour, chrome effects, white balance shift, grain, clarity, sharpness. The photo shows every change at once.
 - To use a recipe from a web page, copy its text and click **Fujifilm recipe…**. Most spellings are understood, in any order, as long as a film simulation is named.
 - Made for photos that already look normal. On a photo with a strong look of its own, lower the strength.
 
-## Snapseed film
+## Film codes
 
-27 styles from Snapseed, under the codes it uses. They were measured from screenshots in which Snapseed showed all of them on the same photo, and differ from those by 1.8 on average (on the ΔE scale above, about 1 is only just visible).
+27 looks under short codes: letters for the kind of film, a number, and the film's speed. **KP1 400** is a soft portrait film, **KG1 200** a sunny holiday film, **PD1 600** an old instant picture.
 
-- Snapseed itself shows only the codes. The film names next to them, such as Portra 400 for KP1, come from press reports.
-- The styles that stand between A04 and L01 were cut off in the screenshots and are missing.
+- Point at a look to read what it does. The A, L, X and Y codes are plain filters.
 - The films come with a little grain. Its slider is under **Effects**.
 
 ## Noise

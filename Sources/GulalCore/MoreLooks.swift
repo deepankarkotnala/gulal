@@ -120,6 +120,6 @@ extension BuiltInLook {
 
     /// Groups in the order the app shows them.
     /// Groups that are unfolded until the user folds them.
-    public static let openGroups: Set<String> = ["Wedding", "Portrait", "Fujifilm style", "Snapseed film"]
-    public static let groups = ["Fujifilm style", "Snapseed film", "Wedding", "Portrait", "Bright & airy", "Moody", "Cinematic", "Travel", "Street & night", "Film", "Vintage", "Black & white"]
+    public static let openGroups: Set<String> = ["Wedding", "Portrait", "Camera film", "Film codes"]
+    public static let groups = ["Camera film", "Film codes", "Wedding", "Portrait", "Bright & airy", "Moody", "Cinematic", "Travel", "Street & night", "Film", "Vintage", "Black & white"]
 }

@@ -7,23 +7,24 @@ public enum FilmSimulation: String, Codable, CaseIterable, Sendable {
     case provia, velvia, astia, classicChrome, realaAce, proNegHi, proNegStd, classicNeg, nostalgicNeg, eterna, bleachBypass
     case acros, acrosYellow, acrosRed, acrosGreen, monochrome, sepia
 
+    /// Gulal's own names: initials and a plain word. The names on the camera are only used for reading recipes: see `named`.
     public var name: String {
         switch self {
-        case .provia: "Provia"
-        case .velvia: "Velvia"
-        case .astia: "Astia"
-        case .classicChrome: "Classic Chrome"
-        case .realaAce: "Reala Ace"
-        case .proNegHi: "Pro Neg. Hi"
-        case .proNegStd: "Pro Neg. Std"
-        case .classicNeg: "Classic Neg."
-        case .nostalgicNeg: "Nostalgic Neg."
-        case .eterna: "Eterna"
-        case .bleachBypass: "Eterna Bleach Bypass"
-        case .acros: "Acros"
-        case .acrosYellow: "Acros + Yellow"
-        case .acrosRed: "Acros + Red"
-        case .acrosGreen: "Acros + Green"
+        case .provia: "PV Standard"
+        case .velvia: "VV Vivid"
+        case .astia: "AS Soft"
+        case .classicChrome: "CC Chrome"
+        case .realaAce: "RA Natural"
+        case .proNegHi: "NH Portrait Hi"
+        case .proNegStd: "NS Portrait Std"
+        case .classicNeg: "CN Classic"
+        case .nostalgicNeg: "NN Nostalgic"
+        case .eterna: "ET Cinema"
+        case .bleachBypass: "EB Bleach Bypass"
+        case .acros: "AC Mono"
+        case .acrosYellow: "AC Mono + Yellow"
+        case .acrosRed: "AC Mono + Red"
+        case .acrosGreen: "AC Mono + Green"
         case .monochrome: "Monochrome"
         case .sepia: "Sepia"
         }
@@ -107,6 +108,8 @@ public enum FilmSimulation: String, Codable, CaseIterable, Sendable {
     }
 
     static func named(_ s: String) -> FilmSimulation? {
+        let own = s.trimmingCharacters(in: .whitespaces).lowercased()
+        if let f = allCases.first(where: { $0.name.lowercased() == own }) { return f }
         let t = s.lowercased().replacingOccurrences(of: "negative", with: "neg").filter { $0.isLetter || $0 == "+" }
         // The longer names first: "Eterna Bleach Bypass" also contains "Eterna".
         if t.contains("bleach") { return .bleachBypass }
@@ -290,5 +293,5 @@ public struct FujiRecipe: Codable, Equatable, Sendable, Identifiable {
 
 extension BuiltInLook {
     /// The simulations as they come out of the camera, without further settings.
-    static let fuji: [BuiltInLook] = FilmSimulation.allCases.map { f in BuiltInLook(id: "fx-\(f.rawValue)", name: f.name, group: "Fujifilm style", note: f.note, recipe: f.recipe) }
+    static let fuji: [BuiltInLook] = FilmSimulation.allCases.map { f in BuiltInLook(id: "fx-\(f.rawValue)", name: f.name, group: "Camera film", note: f.note, recipe: f.recipe) }
 }

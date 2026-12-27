@@ -144,8 +144,8 @@ public struct LookSelection: Codable, Equatable, Sendable {
     /// What came with the look, and what was there before.
     public var extras: LookExtras?, before: LookExtras?
     public init(id: String, strength: Double = 100, extras: LookExtras? = nil) { self.id = id; self.strength = strength; self.extras = extras }
-    /// A look from the list. Films from Snapseed come with grain.
-    public init(listed id: String) { self.init(id: id, extras: id.hasPrefix("sn-") && SnapseedStyles.films.contains(String(id.dropFirst(3))) ? LookExtras(grain: 25, grainSize: 45) : nil) }
+    /// A look from the list. Films come with grain.
+    public init(listed id: String) { self.init(id: id, extras: id.hasPrefix("sn-") && FilmCodes.films.contains(String(id.dropFirst(3))) ? LookExtras(grain: 25, grainSize: 45) : nil) }
 
     /// The same look, whatever its strength. Recipes with the same colours can differ in grain.
     public func isSame(as o: LookSelection) -> Bool { id == o.id && (!id.hasPrefix(FujiRecipe.prefix) || extras == o.extras) }

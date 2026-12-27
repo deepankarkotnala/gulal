@@ -22,7 +22,7 @@ final class StudioTests: XCTestCase {
 
     func testRecipesAreReadFromTheWebInMostSpellings() throws {
         let a = try XCTUnwrap(FujiRecipe.read("""
-        Kodak Portra 400 v2
+        Warm Negative 400 v2
         Film Simulation: Classic Chrome
         Dynamic Range: DR400
         Highlight: -1.5
@@ -103,10 +103,26 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(a, grainy.apply(to: Adjustments()))
     }
 
-    func testSnapseedStylesAreCompleteAndDifferent() {
-        let looks = BuiltInLook.all.filter { $0.group == "Snapseed film" }
+    func testNoLookCarriesABrandName() {
+        let brands = ["kodak", "portra", "ektachrome", "ektar", "kodachrome", "tri-x", "gold 200", "fuji", "superia", "provia", "velvia", "astia", "acros", "eterna", "reala", "pro neg", "pro 400", "classic chrome", "classic neg",
+                      "agfa", "optima", "scala", "polaroid", "technicolor", "ilford", "cinestill", "snapseed", "google", "vsco", "adobe", "lightroom"]
+        let shown = BuiltInLook.all.flatMap { [$0.name, $0.note, $0.group] } + BuiltInLook.groups + FilmSimulation.allCases.map(\.name) + FujiRecipe.readyMade.map(\.name)
+        // Whole words only: "Portrait" is fine.
+        for s in shown { for b in brands { XCTAssertNil(s.lowercased().range(of: "\\b\(b)", options: .regularExpression).flatMap { r in s.lowercased()[r.upperBound...].first?.isLetter == true && b != "fuji" ? nil : r }, "“\(s)” contains “\(b)”") } }
+        XCTAssertEqual(Set(BuiltInLook.all.map(\.name)).count, BuiltInLook.all.count, "two looks have the same name")
+        XCTAssertTrue(BuiltInLook.all.allSatisfy { BuiltInLook.groups.contains($0.group) })
+    }
+    func testRecipesAreReadByTheCamerasNamesAndByOurs() {
+        let camera: [(String, FilmSimulation)] = [("Provia/Standard", .provia), ("Velvia", .velvia), ("Astia/Soft", .astia), ("Classic Chrome", .classicChrome), ("Reala Ace", .realaAce), ("Pro Neg. Hi", .proNegHi), ("Pro Neg. Std", .proNegStd),
+            ("Classic Negative", .classicNeg), ("Nostalgic Neg.", .nostalgicNeg), ("Eterna/Cinema", .eterna), ("Eterna Bleach Bypass", .bleachBypass), ("Acros", .acros), ("Acros+Ye", .acrosYellow), ("Acros + R", .acrosRed), ("Acros+G", .acrosGreen), ("Monochrome", .monochrome), ("Sepia", .sepia)]
+        XCTAssertEqual(Set(camera.map(\.1)).count, FilmSimulation.allCases.count)
+        for (s, f) in camera { XCTAssertEqual(FujiRecipe.read("Film Simulation: \(s)\nDynamic Range: DR400")?.film, f, s) }
+        for f in FilmSimulation.allCases { XCTAssertEqual(FujiRecipe.read("Film Simulation: \(f.name)\nDynamic Range: DR400")?.film, f, f.name) }
+    }
+    func testFilmCodesAreCompleteAndDifferent() {
+        let looks = BuiltInLook.all.filter { $0.group == "Film codes" }
         XCTAssertEqual(looks.count, 27); XCTAssertEqual(Set(BuiltInLook.all.map(\.id)).count, BuiltInLook.all.count)
-        XCTAssertTrue(SnapseedStyles.films.allSatisfy { f in looks.contains { $0.id == "sn-" + f } })
+        XCTAssertTrue(FilmCodes.films.allSatisfy { f in looks.contains { $0.id == "sn-" + f } })
         let luts = looks.map { $0.makeLUT(size: 9).data }
         for i in luts.indices { for j in 0..<i {
             let d = zip(luts[i], luts[j]).reduce(Float(0)) { $0 + abs($1.0 - $1.1) } / Float(luts[i].count)

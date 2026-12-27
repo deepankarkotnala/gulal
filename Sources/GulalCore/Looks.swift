@@ -132,7 +132,7 @@ public struct BuiltInLook: Identifiable, Sendable {
         }
     }
 
-    public static let all: [BuiltInLook] = fuji + SnapseedStyles.looks + wedding + portrait + airy + moody + cinematic + travel + street + film + vintage + mono + moreMono
+    public static let all: [BuiltInLook] = fuji + FilmCodes.looks + wedding + portrait + airy + moody + cinematic + travel + street + film + vintage + mono + moreMono
     static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
     static let wedding: [BuiltInLook] = [

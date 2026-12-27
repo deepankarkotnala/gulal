@@ -105,4 +105,4 @@ More in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 © 2026 Deepankar Kotnala and contributors. Free software under the [GNU GPL v3](LICENSE) or later. Bundled fonts and models have [their own licences](THIRD_PARTY.md).
 
-Gulal is an independent project. It isn't affiliated with or endorsed by Adobe, Fujifilm, Google, Kodak, Apple or Epson; their names and product names belong to them and are used here only to describe compatibility and style.
+Gulal is an independent project. It isn't affiliated with or endorsed by Adobe, Fujifilm, Apple, Epson or any other company. Their names belong to them and are used here only to say what Gulal works with.
