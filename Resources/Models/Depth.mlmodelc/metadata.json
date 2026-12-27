@@ -1,0 +1,86 @@
+[
+  {
+    "shortDescription" : "Depth Anything V2 Small, 770 x 770. Gives one over the distance for every pixel, up to a scale.",
+    "metadataOutputVersion" : "3.0",
+    "outputSchema" : [
+      {
+        "height" : "770",
+        "colorspace" : "Grayscale16Half",
+        "isOptional" : "0",
+        "width" : "770",
+        "isColor" : "0",
+        "formattedType" : "Image (Grayscale16Half 770 × 770)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "",
+        "name" : "depth"
+      }
+    ],
+    "version" : "2.0-small, weights 03876f8651c7",
+    "modelParameters" : [
+
+    ],
+    "author" : "Depth Anything V2 (Lihe Yang et al.), converted for Gulal",
+    "specificationVersion" : 8,
+    "storagePrecision" : "Float16",
+    "license" : "Apache-2.0",
+    "mlProgramOperationTypeHistogram" : {
+      "Identity" : 1,
+      "Ios17.mul" : 38,
+      "Ios17.linear" : 48,
+      "Ios17.transpose" : 29,
+      "Ios17.sub" : 1,
+      "Ios17.matmul" : 24,
+      "Ios17.conv" : 31,
+      "Ios17.concat" : 1,
+      "Ios17.add" : 35,
+      "Ios17.sliceByIndex" : 40,
+      "Ios17.convTranspose" : 2,
+      "Ios16.relu" : 16,
+      "Ios16.softmax" : 12,
+      "Ios16.gelu" : 12,
+      "Ios16.upsampleBilinear" : 5,
+      "Ios17.reshape" : 29,
+      "Ios17.layerNorm" : 28,
+      "Ios17.cast" : 1
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
+    "stateSchema" : [
+
+    ],
+    "isUpdatable" : "0",
+    "availability" : {
+      "macOS" : "14.0",
+      "tvOS" : "17.0",
+      "visionOS" : "1.0",
+      "watchOS" : "10.0",
+      "iOS" : "17.0",
+      "macCatalyst" : "17.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "height" : "770",
+        "colorspace" : "RGB",
+        "isOptional" : "0",
+        "width" : "770",
+        "isColor" : "1",
+        "formattedType" : "Image (Color 770 × 770)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "",
+        "name" : "image"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-12-27",
+      "com.github.apple.coremltools.source" : "torch==2.7.0",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "generatedClassName" : "Depth",
+    "method" : "predict"
+  }
+]

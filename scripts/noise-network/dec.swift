@@ -1,6 +1,6 @@
 import Foundation
 import CoreImage
-// dec: reads photo paths from stdin; for each writes width, height and RGB bytes the way Gulal opens it (Core Image), not turned upright
+// dec: reads photo paths from stdin; for each writes width, height and RGB bytes the way Photery opens it (Core Image), not turned upright
 let ctx = CIContext(options: [.cacheIntermediates: false, .workingFormat: CIFormat.RGBAf]), srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 while let line = readLine() { autoreleasepool {
   guard let i = CIImage(contentsOf: URL(fileURLWithPath: line)) else { FileHandle.standardOutput.write(Data(count: 8)); return }

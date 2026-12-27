@@ -48,7 +48,7 @@ def adobe_spline(pts):
 BANDS=['Red','Orange','Yellow','Green','Aqua','Blue','Purple','Magenta']
 KEYS=['IncrementalTemperature','IncrementalTint','ShadowTint','RedHue','RedSaturation','GreenHue','GreenSaturation','BlueHue','BlueSaturation','Exposure2012','Contrast2012','Highlights2012','Shadows2012','Whites2012','Blacks2012','Texture','Clarity2012','Dehaze','Vibrance','Saturation','ParametricShadows','ParametricDarks','ParametricLights','ParametricHighlights','ParametricShadowSplit','ParametricMidtoneSplit','ParametricHighlightSplit','SplitToningShadowHue','SplitToningShadowSaturation','SplitToningHighlightHue','SplitToningHighlightSaturation','SplitToningBalance','ColorGradeMidtoneHue','ColorGradeMidtoneSat','PostCropVignetteAmount']+['HueAdjustment'+b for b in BANDS]+['SaturationAdjustment'+b for b in BANDS]+['LuminanceAdjustment'+b for b in BANDS]
 def features(X):
-    # same edge-aware maps as Gulal's engine
+    # same edge-aware maps as Photery's engine
     Yl=np.clip(X@SRGB2XYZ[1],0,None);L=np.cbrt(Yl);D=np.clip(X.min(-1),0,None);sg=max(X.shape[:2])*0.02
     def gf(I,e):
         g=lambda a,s:gaussian_filter(a,s,mode='nearest');m=g(I,sg);v=g((I-m)**2,sg);a=v/(v+e);b=m*(1-a);return g(a,sg*.6)*I+g(b,sg*.6)

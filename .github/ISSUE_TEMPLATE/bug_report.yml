@@ -1,5 +1,5 @@
 name: Something doesn't work
-description: Report a problem in Gulal
+description: Report a problem in Photery
 labels: [bug]
 body:
   - type: markdown

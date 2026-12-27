@@ -1,11 +1,11 @@
-<p align="center"><img src="docs/images/icon.png" width="112" alt="Gulal app icon"></p>
+<p align="center"><img src="docs/images/icon.png" width="112" alt="Photery app icon"></p>
 
-<h1 align="center">Gulal</h1>
+<h1 align="center">Photery</h1>
 
-<p align="center"><b>A free, open-source photo editor for Mac: a fast alternative to Adobe Lightroom, with the retouching you would open Photoshop for.</b></p>
+<p align="center"><b>Photo Editor for Mac. Free and open source: a fast alternative to Adobe Lightroom, with the retouching you would open Photoshop for.</b></p>
 
 <p align="center">
-  <a href="https://github.com/deepankarkotnala/gulal/releases/latest"><b>⬇ Download for Mac (.dmg)</b></a> ·
+  <a href="https://github.com/deepankarkotnala/photery/releases/latest"><b>⬇ Download for Mac (.dmg)</b></a> ·
   <a href="docs/GUIDE.md">Guide</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -18,53 +18,62 @@
   <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
 </p>
 
-![Gulal with a before and after view of a landscape](docs/images/before-after.jpg)
+![Photery with a before and after view of a landscape](docs/images/before-after.jpg)
 
 No subscription, no account, no upload. Everything, including the automatic masks and the noise reduction, runs on your own Mac.
 
-> Gulal was started by **[Deepankar Kotnala](https://github.com/deepankarkotnala)** as a contribution to the photographers' community. Use it, share it, and help make it better.
+> Photery was created by **[Deepankar Kotnala](https://github.com/deepankarkotnala)** as a contribution to the photographers' community. Use it, share it, and help make it better.
 
 ## What it does
 
 | | |
 |---|---|
-| **Pick the best shots** | Groups similar photos, suggests the best of each series, points out closed eyes and missed focus. Stars, reject, compare two side by side |
+| **From the card to the album** | Imports a memory card with a verified second copy, groups similar shots, suggests the best of each, and points out closed eyes and missed focus |
 | **RAW and everything else** | Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, DNG/ProRAW and every other RAW macOS knows, plus JPEG, HEIC, PNG, TIFF, WebP and AVIF |
 | **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |
-| **100+ looks** | Wedding, portrait, cinematic, street, film and black & white, plus recipes in the style of Fujifilm's film simulations |
+| **Lens blur** | Makes a photo look as if it was taken at ƒ/1.4 or ƒ/1.2: the blur grows with distance, and lights become discs |
+| **New sky** | Puts a blue, golden or pink sky, or one from your own photos, in place of a white one |
+| **148 looks** | Wedding, portrait, cinematic, street, film, black & white and more. See six side by side, star your favourites, or copy a Fujifilm recipe from the web |
 | **Your Lightroom presets** | Imports `.xmp`, `.lrtemplate`, mobile `.dng` and `.zip` packs. Also `.cube` and `.3dl` LUTs |
-| **Match a photo** | Pick any picture whose colours you like, and Gulal builds a look from it |
-| **Automatic masks** | Sky, faces, skin, people and background in one click, plus gradients, circles, a brush, and background blur |
-| **Skin retouching** | Smooths every face at once and keeps the pores; brightens eyes, whitens teeth, removes spots |
+| **Match a photo** | Pick any picture whose colours you like, and Photery builds a look from it |
+| **Automatic masks** | Sky, faces, skin, people and background in one click, plus gradients, circles and a brush |
+| **Skin retouching** | Smooths every face at once and keeps the pores; removes pimples, lightens dark circles, brightens eyes, whitens teeth |
 | **Remove things** | Paint roughly over a person or an object, and it is filled in |
 | **Noise reduction** | A neural network on the Neural Engine |
-| **Whole shoots** | Apply looks and edits to hundreds of photos, or even out light and skin colour across a set |
+| **Whole shoots** | **Finish** gives every photo its own light, noise reduction and straightening. Or even out light and skin colour across a set |
+| **ID and passport photos** | Cut to size, checked against the rules, several on one sheet |
 | **Text** | Couple names, dates and signatures, with Hindi fonts included |
-| **Print and export** | Paper preview, watermark, borders; JPEG, 10-bit HEIC, 16-bit TIFF and PNG in sRGB, Display P3 or Adobe RGB |
+| **Print and export** | Paper preview, watermark, borders; JPEG, 10-bit HEIC, 16-bit TIFF and PNG in sRGB, Display P3 or Adobe RGB. **Open in Printery** hands photos to the [printing app](https://github.com/deepankarkotnala/printery) |
+
+![Six looks side by side on one photo](docs/images/six-looks.jpg)
 
 ![The sky, found automatically and shown in red](docs/images/masks.jpg)
 
 ## Fast on Apple Silicon
 
-Gulal is written in Swift with its own Metal engine. Measured on a MacBook Pro with M1 Pro and 16 GB, with 26-megapixel photos:
+Photery is written in Swift with its own Metal engine. Measured on a MacBook Pro with M1 Pro and 16 GB, with 26-megapixel photos:
 
 - **About 25 photos a second** checked for focus, closed eyes and similar shots
 - **About 2 seconds** for neural noise reduction, once per photo; after that the sliders are live
+- **About 1 second** to work out the distances for the lens blur, then the aperture moves live
+- **About half a second per photo** to finish a whole shoot
 - **About 0.4 GB of memory** at rest and 1 GB while editing (exports can briefly take up to 2.7 GB)
 
 ## Install
 
-1. [Download the latest `.dmg`](https://github.com/deepankarkotnala/gulal/releases/latest) and drag **Gulal** into **Applications**.
-2. Open it once. macOS says it can't check the app, because Gulal isn't notarised by Apple yet (that needs a paid developer account).
+1. [Download the latest `.dmg`](https://github.com/deepankarkotnala/photery/releases/latest) and drag **Photery** into **Applications**.
+2. Open it once. macOS says it can't check the app, because Photery isn't notarised by Apple yet (that needs a paid developer account).
 3. Go to **System Settings → Privacy & Security**, scroll down to **Security**, and click **Open Anyway**. You only do this once.
 
-Only do this for apps you trust. All of Gulal's code is here to read, each release lists the SHA-256 checksum of its download, and you can [build it yourself](#build-it-yourself) instead.
+Only do this for apps you trust. All of Photery's code is here to read, each release lists the SHA-256 checksum of its download, and you can [build it yourself](#build-it-yourself) instead.
+
+**Coming from Gulal?** That was Photery's name before version 1.1. Photery takes over your edits, ratings and settings the first time it starts.
 
 **Needs** a Mac with an M-series chip (M1 or later) and macOS 14 or later (tested on macOS 27). Intel Macs aren't supported.
 
 ## How it compares
 
-| | Gulal | Lightroom | Photoshop |
+| | Photery | Lightroom | Photoshop |
 |---|---|---|---|
 | Price | Free | Subscription | Subscription |
 | Open source | Yes | No | No |
@@ -84,15 +93,15 @@ Need layers? [GIMP](https://www.gimp.org) and [Krita](https://krita.org) are fre
 - [ ] Albums
 - [ ] **Windows version.** Planned, not started. The engine is written for Apple's Metal, so this is a big piece of work, and help is very welcome
 
-Missing something? [Open an issue](https://github.com/deepankarkotnala/gulal/issues).
+Missing something? [Open an issue](https://github.com/deepankarkotnala/photery/issues).
 
 ## Build it yourself
 
 ```bash
 xcode-select --install          # Apple's developer tools, once
-git clone https://github.com/deepankarkotnala/gulal.git
-cd gulal
-./build.sh --install            # builds Gulal and copies it to Applications
+git clone https://github.com/deepankarkotnala/photery.git
+cd photery
+./build.sh --install            # builds Photery and copies it to Applications
 ```
 
 More in [docs/DEVELOPING.md](docs/DEVELOPING.md).
@@ -103,6 +112,6 @@ More in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Licence
 
-© 2026 Deepankar Kotnala and contributors. Free software under the [GNU GPL v3](LICENSE) or later. Bundled fonts and models have [their own licences](THIRD_PARTY.md).
+© 2026 [Deepankar Kotnala](AUTHORS.md) and contributors. Free software under the [GNU GPL v3](LICENSE) or later. Bundled fonts and models have [their own licences](THIRD_PARTY.md).
 
-Gulal is an independent project. It isn't affiliated with or endorsed by Adobe, Fujifilm, Apple, Epson or any other company. Their names belong to them and are used here only to say what Gulal works with.
+Photery is an independent project. It isn't affiliated with or endorsed by Adobe, Fujifilm, Apple, Epson or any other company. Their names belong to them and are used here only to say what Photery works with.

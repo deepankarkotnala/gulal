@@ -21,9 +21,9 @@ How `Resources/Models/Denoise.mlmodelc` was made. Everything ran on one MacBook 
 
 ```bash
 python3.12 -m venv venv && venv/bin/pip install mlx coremltools numpy scipy pillow
-export GULAL_NOISE=/path/to/an/empty/folder              # needs about 6 GB
-swiftc -O dec.swift -o $GULAL_NOISE/dec                  # opens photos the way Gulal does
-swiftc -O exif.swift -o $GULAL_NOISE/exif && $GULAL_NOISE/exif /folder/with/photos $GULAL_NOISE/exif.json
+export PHOTERY_NOISE=/path/to/an/empty/folder              # needs about 6 GB
+swiftc -O dec.swift -o $PHOTERY_NOISE/dec                  # opens photos the way Photery does
+swiftc -O exif.swift -o $PHOTERY_NOISE/exif && $PHOTERY_NOISE/exif ~/Desktop/Photos $PHOTERY_NOISE/exif.json
 venv/bin/python pairs.py && venv/bin/python clean.py     # about 10 minutes
 venv/bin/python train.py 20000 64 w64                    # about 80 minutes
 venv/bin/python export.py w64.npz Denoise.mlpackage      # also compares both versions of the network
@@ -36,8 +36,8 @@ xcrun coremlcompiler compile Denoise.mlpackage ../../Resources/Models/
 
 | On pairs of shots it never saw, ISO 1600 to 6400 | Real noise removed |
 |---|---|
-| Gulal's simple filter | 51 % |
-| The network, in Gulal at 100 / 100 | **62 %** |
+| Photery's simple filter | 51 % |
+| The network, in Photery at 100 / 100 | **62 %** |
 
 Known noise added to clean pictures: from 33.5 to 35.9 dB. Fine detail kept: 95 %. The Core ML version differs from the trained one by at most 0.001.
 

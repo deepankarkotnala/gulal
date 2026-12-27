@@ -2,19 +2,19 @@
 import PackageDescription
 
 let package = Package(
-    name: "Gulal",
+    name: "Photery",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Gulal", targets: ["Gulal"]),
-        .executable(name: "gulal-cli", targets: ["gulal-cli"]),
+        .executable(name: "Photery", targets: ["Photery"]),
+        .executable(name: "photery-cli", targets: ["photery-cli"]),
     ],
     targets: [
         // All image maths, file reading and exporting. No UI code in here.
-        .target(name: "GulalCore"),
+        .target(name: "PhoteryCore"),
         // The Mac app.
-        .executableTarget(name: "Gulal", dependencies: ["GulalCore"]),
+        .executableTarget(name: "Photery", dependencies: ["PhoteryCore"]),
         // Runs the same engine from Terminal; used for checks and batch work.
-        .executableTarget(name: "gulal-cli", dependencies: ["GulalCore"]),
-        .testTarget(name: "GulalCoreTests", dependencies: ["GulalCore"]),
+        .executableTarget(name: "photery-cli", dependencies: ["PhoteryCore"]),
+        .testTarget(name: "PhoteryCoreTests", dependencies: ["PhoteryCore"]),
     ]
 )

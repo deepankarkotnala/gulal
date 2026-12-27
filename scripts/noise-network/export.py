@@ -1,5 +1,5 @@
 import sys, os, numpy as np, coremltools as ct, warnings, logging, time
-warnings.filterwarnings('ignore'); logging.disable(logging.CRITICAL); S=os.environ['GULAL_NOISE']+'/'; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+warnings.filterwarnings('ignore'); logging.disable(logging.CRITICAL); S=os.environ['PHOTERY_NOISE']+'/'; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from coremltools.converters.mil import Builder as mb; from coremltools.converters.mil.mil import types
 import mlx.core as mx; from net import Net; from mlx.utils import tree_unflatten
 name,out,T=sys.argv[1],sys.argv[2],512; W=dict(mx.load(S+name)); w=W['first.weight'].shape[0]; A={k:np.array(v).astype(np.float32) for k,v in W.items()}
@@ -20,7 +20,7 @@ def prog(x):
     for i in range(count('g1')): y=block(y,f'g1.{i}')
     return mb.pixel_shuffle(x=conv(y,'last'),upscale_factor=2,name='y')
 m=ct.convert(prog,minimum_deployment_target=ct.target.macOS14,compute_precision=ct.precision.FLOAT16,compute_units=ct.ComputeUnit.CPU_AND_NE)
-m.short_description='Noise removal for Gulal. Input: display values 0...1, output: what has to be added.'; m.author='Trained on this Mac'; m.save(out)
+m.short_description='Noise removal for Photery. Input: display values 0...1, output: what has to be added.'; m.author='Trained on this Mac'; m.save(out)
 # the same picture through both
 net=Net(w,(count('e1'),count('e2'),count('mid'),count('g2'),count('g1'))); net.update(tree_unflatten(list(W.items()))); g=np.random.default_rng(1)
 yy,xx=np.mgrid[0:T,0:T]/T; x=np.clip(np.stack([.5+.4*np.sin(9*xx),.3+.3*yy,.6-.4*xx*yy],0)[None]+g.normal(size=(1,3,T,T))*.05,0,1).astype(np.float16)
