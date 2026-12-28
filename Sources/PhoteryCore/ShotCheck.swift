@@ -40,17 +40,25 @@ public struct ShotCheck: Codable, Equatable, Sendable {
     public var faces: [Face] = []
     /// Blur width of the sharpest spot. Only looked for when no face is in focus.
     public var sharpest: Float?
+    /// How sharp the photo is as a whole (see `Sharpness`), and where the finest detail is. Checks from before version 1.7 don't have it.
+    public var width: Float?
+    public var spot: CGPoint?
     var signature: Signature?
 
     public var blinking: Int { faces.filter(\.blinks).count }
-    /// Nobody is in focus, or nothing is if nobody is there.
+    /// Nobody is in focus, or nothing is if nobody is there. Or the camera was shaken.
     public var isSoft: Bool {
+        if (width ?? 0) >= Sharpness.blurred { return true }
         if let best = faces.compactMap(\.blur).min() { return best >= Face.soft }
-        return (sharpest ?? 0) >= 1.3
+        return width == nil && (sharpest ?? 0) >= 1.3
     }
+    /// Faces are there, and none of them is in focus, whatever else may be.
+    public var facesAreSoft: Bool { faces.compactMap(\.blur).min().map { $0 >= Face.soft } ?? false }
     /// For ranking shots of the same moment. Means nothing between different pictures.
     public var score: Float {
-        guard !faces.isEmpty else { return -(sharpest ?? 1) }
+        // A shaken shot of a series isn't its best one.
+        let shaken = min(max((width ?? 0) - 0.5, 0) * 0.6, 0.5)
+        guard !faces.isEmpty else { return -(sharpest ?? 1) - shaken }
         var sum: Float = 0, weight: Float = 0
         for f in faces {
             var s = f.quality
@@ -58,7 +66,7 @@ public struct ShotCheck: Codable, Equatable, Sendable {
             if let b = f.blur, b > 0.95 { s -= min((b - 0.95) * 0.6, 0.5) }
             sum += s * Float(f.box.width); weight += Float(f.box.width)
         }
-        return sum / max(weight, 1e-6)
+        return sum / max(weight, 1e-6) - shaken
     }
 
     /// Apple's description of a picture as a list of numbers: similar pictures have similar numbers. Kept in one byte each.
@@ -85,14 +93,21 @@ public struct ShotCheck: Codable, Equatable, Sendable {
 extension ShotCheck {
     /// Opens a photo and checks it. Also returns a small picture for the filmstrip, since the photo is open anyway.
     /// Takes about a tenth of a second; not for the main thread.
-    public static func examine(_ url: URL, previewSide: Int = 320) -> (check: ShotCheck, preview: CGImage?)? {
+    public static func examine(_ url: URL, previewSide: Int = 320) -> (check: ShotCheck, preview: CGImage?)? { examine(url, previewSide: previewSide, keepLarge: false).map { ($0.check, $0.preview) } }
+
+    /// Opens a photo at a size at which focus can be judged.
+    static func opened(_ url: URL) -> (picture: CGImage, properties: [String: Any], side: Int)? {
         guard let s = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let at = CGImageSourceGetPrimaryImageIndex(s), isRaw = CGImageSourceGetType(s).flatMap { UTType($0 as String) }?.conforms(to: .rawImage) ?? false
         let p = CGImageSourceCopyPropertiesAtIndex(s, at, nil) as? [String: Any] ?? [:]
         // RAW files carry a large preview that opens much faster than the RAW data itself.
-        var opened = Photo.reduced(s, at: at, atLeast: 2000, properties: p, embedded: isRaw)
-        if isRaw, max(opened?.width ?? 0, opened?.height ?? 0) < 1400 { opened = Photo.reduced(s, at: at, atLeast: 2000, properties: p) ?? opened }
-        guard let large = opened, let small = large.shrunk(to: 1548), let picture = small.makeImage(), let px = small.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        var c = Photo.reduced(s, at: at, atLeast: 2000, properties: p, embedded: isRaw)
+        if isRaw, max(c?.width ?? 0, c?.height ?? 0) < 1400 { c = Photo.reduced(s, at: at, atLeast: 2000, properties: p) ?? c }
+        return c.map { ($0, p, max(p[kCGImagePropertyPixelWidth as String] as? Int ?? 0, p[kCGImagePropertyPixelHeight as String] as? Int ?? 0)) }
+    }
+
+    static func examine(_ url: URL, previewSide: Int = 320, keepLarge: Bool) -> (check: ShotCheck, preview: CGImage?, large: CGImage?)? {
+        guard let (large, p, side) = opened(url), let small = large.shrunk(to: 1548), let picture = small.makeImage(), let px = small.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         let w = small.width, h = small.height
 
         var c = ShotCheck()
@@ -112,7 +127,10 @@ extension ShotCheck {
         c.faces.sort { $0.box.midX < $1.box.midX }
         if c.faces.compactMap(\.blur).min() ?? 9 >= Face.soft { c.sharpest = sharpest(large, px, w, h) }
 
-        return (c, picture.shrunk(to: previewSide)?.makeImage())
+        let sharp = Sharpness.look(large, of: side)
+        (c.width, c.spot) = (sharp.width, sharp.spot)
+
+        return (c, picture.shrunk(to: previewSide)?.makeImage(), keepLarge ? large : nil)
     }
 
     private static let clock: DateFormatter = {

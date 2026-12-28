@@ -28,6 +28,7 @@ public final class Catalog: @unchecked Sendable {
             CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, size INTEGER NOT NULL, changed REAL NOT NULL, key TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS marks (key TEXT PRIMARY KEY, mark INTEGER NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS checks (key TEXT PRIMARY KEY, version INTEGER NOT NULL, data BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS looks (key TEXT PRIMARY KEY, version INTEGER NOT NULL, data BLOB NOT NULL);
             """, nil, nil, nil) == SQLITE_OK
     }
 
@@ -77,23 +78,29 @@ public final class Catalog: @unchecked Sendable {
 
     // MARK: Checks
 
-    public func checks(for keys: [String]) -> [String: ShotCheck] {
+    public func checks(for keys: [String]) -> [String: ShotCheck] { read("checks", keys, ShotCheck.version) }
+    @discardableResult public func store(_ checks: [String: ShotCheck]) -> Bool { save("checks", checks, ShotCheck.version) }
+    /// How sharp photos are, which sorting a folder asks for.
+    public func looks(for keys: [String]) -> [String: SortLook] { read("looks", keys, Sharpness.version) }
+    @discardableResult public func store(_ looks: [String: SortLook]) -> Bool { save("looks", looks, Sharpness.version) }
+
+    private func read<T: Decodable>(_ table: String, _ keys: [String], _ version: Int) -> [String: T] {
         var blobs: [(String, Data)] = []
-        run("SELECT data FROM checks WHERE key = ? AND version = ?") { q in
+        run("SELECT data FROM \(table) WHERE key = ? AND version = ?") { q in
             for k in keys {
-                bind(q, 1, k); sqlite3_bind_int(q, 2, Int32(ShotCheck.version))
+                bind(q, 1, k); sqlite3_bind_int(q, 2, Int32(version))
                 if sqlite3_step(q) == SQLITE_ROW, let p = sqlite3_column_blob(q, 0) { blobs.append((k, Data(bytes: p, count: Int(sqlite3_column_bytes(q, 0))))) }
                 sqlite3_reset(q)
             }
         }
         let d = PropertyListDecoder()
-        return Dictionary(blobs.compactMap { k, b in (try? d.decode(ShotCheck.self, from: b)).map { (k, $0) } }) { a, _ in a }
+        return Dictionary(blobs.compactMap { k, b in (try? d.decode(T.self, from: b)).map { (k, $0) } }) { a, _ in a }
     }
-    @discardableResult public func store(_ checks: [String: ShotCheck]) -> Bool {
+    private func save<T: Encodable>(_ table: String, _ list: [String: T], _ version: Int) -> Bool {
         let e = PropertyListEncoder()
         e.outputFormat = .binary
-        return write("INSERT OR REPLACE INTO checks (key, version, data) VALUES (?, ?, ?)", checks.compactMap { k, c in (try? e.encode(c)).map { (k, $0) } }) { q, v in
-            bind(q, 1, v.0); sqlite3_bind_int(q, 2, Int32(ShotCheck.version))
+        return write("INSERT OR REPLACE INTO \(table) (key, version, data) VALUES (?, ?, ?)", list.compactMap { k, c in (try? e.encode(c)).map { (k, $0) } }) { q, v in
+            bind(q, 1, v.0); sqlite3_bind_int(q, 2, Int32(version))
             _ = v.1.withUnsafeBytes { sqlite3_bind_blob(q, 3, $0.baseAddress, Int32($0.count), Self.copied) }
         }
     }

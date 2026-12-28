@@ -43,9 +43,52 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <article><h1 id="photery-the-guide">Photery: the guide</h1>
 <p>How to use each tool, and what to expect from it.</p>
 <p>Photery was called <strong>Gulal</strong> before version 1.1. When it starts for the first time, it takes over your edits, ratings, looks and settings. The old data stays where it is.</p>
+<h2 id="sorting-a-folder">Sorting a folder</h2>
+<p>Click <strong>Sort a Folder…</strong> on the start page or in the File menu (<strong>⌥⌘S</strong>) and drop a folder on the window. Photery looks at every photo and shows what would go where. Nothing moves until you click <strong>Sort</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Goes into</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Blurred photos</td>
+<td><code>Blurred</code></td>
+</tr>
+<tr>
+<td>RAW files</td>
+<td><code>RAW</code></td>
+</tr>
+<tr>
+<td>JPEG, PNG, HEIF</td>
+<td><code>Photos</code>, or a folder for each type</td>
+</tr>
+<tr>
+<td>Videos</td>
+<td><code>Videos</code></td>
+</tr>
+<tr>
+<td>Closed eyes, and photos in which no face is in focus (both off at first)</td>
+<td><code>Eyes closed</code>, <code>Face not in focus</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Every line can be switched off, and every folder can have another name. What you switch off stays where it is.</li>
+<li>The new folders are made inside the one you sort. With <strong>Folders inside, too</strong>, each folder further down is sorted in itself.</li>
+<li>The most blurred photos come first. Click a photo to leave it with the others, or one of the almost blurred ones below to add it. <strong>Sharpest spot</strong> shows the finest detail of each one closely: if even that is soft, the photo is blurred. For closed eyes it shows the face instead.</li>
+<li>The magnifier shows a photo large. There, <strong>←</strong> and <strong>→</strong> go to the next one, <strong>B</strong> puts it away or back, and the space bar goes closer.</li>
+<li>A photo counts as blurred only if nothing in it is sharp, whether it is out of focus or was shaken. A soft background doesn't matter, nor does a soft face if the hands are in focus on purpose. <strong>How strict</strong> moves the limit: at first it takes what is clearly blurred, further right also what only shows at full size.</li>
+<li>RAW and JPEG of one shot are judged together. Lightroom's <code>.xmp</code> files, the film of a Live Photo and the data files of a video go wherever their photo or video goes.</li>
+<li>Nothing is deleted or replaced: if a name is taken, the new file gets a number. <strong>Undo</strong> puts everything back, also days later: choose the folder again and click <strong>Undo Last Sorting</strong>.</li>
+<li>Edits and stars stay with the photos, and photos open in the filmstrip follow to their new place.</li>
+<li>An M1 Pro looks at about 30 photos a second, or 18 with the faces, and only once at each. Moving 4,000 files takes a second.</li>
+</ul>
 <h2 id="picking-the-best-shots">Picking the best shots</h2>
 <ol>
-<li>Open a folder and press <strong>P</strong> (or click <strong>Pick</strong> at the top). The photo gets the whole window, and Photery starts checking the photos in the background: about 25 a second on an M1 Pro, once per photo.</li>
+<li>Open a folder and press <strong>P</strong> (or click <strong>Pick</strong> at the top). The photo gets the whole window, and Photery starts checking the photos in the background: about 20 a second on an M1 Pro, once per photo.</li>
 <li>Shots of the same moment are joined by a line under the filmstrip. The green one is Photery's suggestion: eyes open, in focus, good expression.</li>
 <li>Press <strong>K</strong> to keep the photo you see and reject the rest of its series. Photery goes on to the best shot of the next one, so a series takes one key.</li>
 <li>Not sure? Press <strong>C</strong> to compare. Two shots stand side by side; <strong>←</strong> or <strong>→</strong> keeps the better one until one is left. <strong>Z</strong> zooms both to the face.</li>
@@ -55,7 +98,7 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <ul>
 <li>Rejecting only marks a photo. The file stays where it is, and <strong>⌘Z</strong> takes a rating back.</li>
 <li>Photos you gave stars are never rejected by <strong>K</strong> or after comparing.</li>
-<li><em>Eyes closed</em> leaves out people who look down on purpose or laugh. <em>Not in focus</em> means nobody's eyes are sharp, or nothing is if no face was found. Both are hints: look before you reject.</li>
+<li><em>Eyes closed</em> leaves out people who look down on purpose or laugh. <em>Not in focus</em> means nobody's eyes are sharp, or nothing in the photo is, for example because the camera was shaken. Both are hints: look before you reject.</li>
 <li>While you flip through photos or move a slider, the check waits, so it never slows you down. <strong>Stop</strong> ends it; what is done is kept.</li>
 <li>Series are found by the time in the file, the camera and the picture, so two cameras at one event don't get mixed up. Photos without a time, such as those sent by WhatsApp, aren't grouped.</li>
 </ul>
@@ -189,6 +232,12 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <td>Import from a memory card</td>
 <td>⌥⌘P</td>
 <td>Open in Printery</td>
+</tr>
+<tr>
+<td>⌥⌘S</td>
+<td>Sort a folder</td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td>Hold Space</td>

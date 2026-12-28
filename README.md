@@ -29,6 +29,7 @@ No subscription, no account, no upload. Everything, including the automatic mask
 | | |
 |---|---|
 | **From the card to the album** | Imports a memory card with a verified second copy, groups similar shots, suggests the best of each, and points out closed eyes and missed focus |
+| **Sort a folder** | Finds the blurred and shaken photos of a shoot and puts them, RAW files, pictures and videos into folders of their own. You see everything before it moves, and one click puts it all back |
 | **Best faces** | One group photo in which everybody looks good. Each person is taken from the shot where their eyes are open, and put into the main photo at full resolution |
 | **RAW and everything else** | Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, DNG/ProRAW and every other RAW macOS knows, plus JPEG, HEIC, PNG, TIFF, WebP and AVIF |
 | **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |
@@ -51,6 +52,8 @@ No subscription, no account, no upload. Everything, including the automatic mask
 
 ![Six looks side by side on one photo](docs/images/six-looks.jpg)
 
+![Sorting a folder: the blurred photos come first](docs/images/sort.jpg)
+
 ![Album pages, laid out automatically](docs/images/album.jpg)
 
 ![The sky, found automatically and shown in red](docs/images/masks.jpg)
@@ -59,7 +62,7 @@ No subscription, no account, no upload. Everything, including the automatic mask
 
 Photery is written in Swift with its own Metal engine. Measured on a MacBook Pro with M1 Pro and 16 GB, with 26-megapixel photos:
 
-- **About 25 photos a second** checked for focus, closed eyes and similar shots
+- **About 20 photos a second** checked for focus, closed eyes and similar shots, or 30 when sorting out only the blurred ones
 - **About 2 seconds** for neural noise reduction, once per photo; after that the sliders are live
 - **About 1 second** to work out the distances for the lens blur, then the aperture moves live
 - **About half a second per photo** to finish a whole shoot

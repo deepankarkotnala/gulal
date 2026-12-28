@@ -300,8 +300,11 @@ extension AppModel {
     func take(_ g: Gallery, stars: Bool) {
         var byKey: [String: PhotoItem] = [:]; for i in items { if let k = i.key { byKey[k] = i } }
         var found: [URL] = [], open: [URL] = [], missing = 0
+        // Their folder may have been sorted since the gallery was made.
+        let gone = g.favourites.map { URL(fileURLWithPath: g.items[$0 - 1].file).standardizedFileURL.path }.filter { !FileManager.default.fileExists(atPath: $0) }
+        let sorted = gone.isEmpty ? [:] : Sorter.follow(gone, through: Storage.sortLogs().reversed().compactMap(Storage.sortLog))
         for n in g.favourites {
-            let i = g.items[n - 1], u = URL(fileURLWithPath: i.file).standardizedFileURL
+            let i = g.items[n - 1], old = URL(fileURLWithPath: i.file).standardizedFileURL, u = sorted[old.path] ?? old
             if let p = item(u) ?? i.key.flatMap({ byKey[$0] }) { found.append(p.url) } else if FileManager.default.fileExists(atPath: u.path) { open.append(u) } else { missing += 1 }
         }
         if !open.isEmpty { include(open) }

@@ -4,9 +4,31 @@ How to use each tool, and what to expect from it. Download and overview: [README
 
 Photery was called **Gulal** before version 1.1. When it starts for the first time, it takes over your edits, ratings, looks and settings. The old data stays where it is.
 
+## Sorting a folder
+
+Click **Sort a Folder…** on the start page or in the File menu (**⌥⌘S**) and drop a folder on the window. Photery looks at every photo and shows what would go where. Nothing moves until you click **Sort**.
+
+| What | Goes into |
+|---|---|
+| Blurred photos | `Blurred` |
+| RAW files | `RAW` |
+| JPEG, PNG, HEIF | `Photos`, or a folder for each type |
+| Videos | `Videos` |
+| Closed eyes, and photos in which no face is in focus (both off at first) | `Eyes closed`, `Face not in focus` |
+
+- Every line can be switched off, and every folder can have another name. What you switch off stays where it is.
+- The new folders are made inside the one you sort. With **Folders inside, too**, each folder further down is sorted in itself.
+- The most blurred photos come first. Click a photo to leave it with the others, or one of the almost blurred ones below to add it. **Sharpest spot** shows the finest detail of each one closely: if even that is soft, the photo is blurred. For closed eyes it shows the face instead.
+- The magnifier shows a photo large. There, **←** and **→** go to the next one, **B** puts it away or back, and the space bar goes closer.
+- A photo counts as blurred only if nothing in it is sharp, whether it is out of focus or was shaken. A soft background doesn't matter, nor does a soft face if the hands are in focus on purpose. **How strict** moves the limit: at first it takes what is clearly blurred, further right also what only shows at full size.
+- RAW and JPEG of one shot are judged together. Lightroom's `.xmp` files, the film of a Live Photo and the data files of a video go wherever their photo or video goes.
+- Nothing is deleted or replaced: if a name is taken, the new file gets a number. **Undo** puts everything back, also days later: choose the folder again and click **Undo Last Sorting**.
+- Edits and stars stay with the photos, and photos open in the filmstrip follow to their new place.
+- An M1 Pro looks at about 30 photos a second, or 18 with the faces, and only once at each. Moving 4,000 files takes a second.
+
 ## Picking the best shots
 
-1. Open a folder and press **P** (or click **Pick** at the top). The photo gets the whole window, and Photery starts checking the photos in the background: about 25 a second on an M1 Pro, once per photo.
+1. Open a folder and press **P** (or click **Pick** at the top). The photo gets the whole window, and Photery starts checking the photos in the background: about 20 a second on an M1 Pro, once per photo.
 2. Shots of the same moment are joined by a line under the filmstrip. The green one is Photery's suggestion: eyes open, in focus, good expression.
 3. Press **K** to keep the photo you see and reject the rest of its series. Photery goes on to the best shot of the next one, so a series takes one key.
 4. Not sure? Press **C** to compare. Two shots stand side by side; **←** or **→** keeps the better one until one is left. **Z** zooms both to the face.
@@ -15,7 +37,7 @@ Photery was called **Gulal** before version 1.1. When it starts for the first ti
 
 - Rejecting only marks a photo. The file stays where it is, and **⌘Z** takes a rating back.
 - Photos you gave stars are never rejected by **K** or after comparing.
-- *Eyes closed* leaves out people who look down on purpose or laugh. *Not in focus* means nobody's eyes are sharp, or nothing is if no face was found. Both are hints: look before you reject.
+- *Eyes closed* leaves out people who look down on purpose or laugh. *Not in focus* means nobody's eyes are sharp, or nothing in the photo is, for example because the camera was shaken. Both are hints: look before you reject.
 - While you flip through photos or move a slider, the check waits, so it never slows you down. **Stop** ends it; what is done is kept.
 - Series are found by the time in the file, the camera and the picture, so two cameras at one event don't get mixed up. Photos without a time, such as those sent by WhatsApp, aren't grouped.
 
@@ -54,6 +76,7 @@ A face with **!** belongs to somebody who sat or stood quite differently there, 
 | ⌥⌘I | Make ready for Instagram | ⌥⌘G | Gallery for the couple |
 | ⌥⌘A | Album pages | | |
 | ⇧⌘I | Import from a memory card | ⌥⌘P | Open in Printery |
+| ⌥⌘S | Sort a folder | | |
 | Hold Space | Move the photo while painting | ⇧⌘S | Copy this photo's edits to the selection |
 
 Double-click a slider's name to reset it. Hold Shift while dragging for fine control. ⌘-click or Shift-click photos in the filmstrip to select several.

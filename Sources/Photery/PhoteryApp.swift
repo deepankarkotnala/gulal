@@ -73,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if e.type == .keyDown, e.charactersIgnoringModifiers == "a", e.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command, !typing(e), e.window?.attachedSheet == nil, e.window?.sheetParent == nil {
                 m.selectAll(); return nil
             }
+            if e.type == .keyDown, let j = m.sortJob, j.large != nil, e.window?.sheetParent != nil, !typing(e), e.modifierFlags.intersection([.command, .option, .control]).isEmpty, j.key(e.keyCode, e.charactersIgnoringModifiers?.lowercased()) { return nil }
             guard e.window?.attachedSheet == nil, e.window?.sheetParent == nil else { return e }
             // From the search field, too, the arrows go through what was found.
             if e.type == .keyDown, m.searchingLooks, typing(e), e.keyCode == 125 || e.keyCode == 126, !m.picking { m.stepLook(e.keyCode == 125 ? 1 : -1); return nil }
@@ -173,6 +174,7 @@ struct MenuCommands: Commands {
             Button("Match a Photo's Look…") { model.chooseMatch() }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!model.hasPhoto)
             Divider()
             Button("Import from Memory Card…") { model.showImport = true }.keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("Sort a Folder…") { model.startSort() }.keyboardShortcut("s", modifiers: [.command, .option])
             Divider()
             Button("Export…") { model.showExport = true }.keyboardShortcut("e").disabled(!model.hasPhoto)
             if AppModel.printery != nil { Button("Open in Printery") { model.openInPrintery() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.hasPhoto) }
@@ -261,6 +263,7 @@ struct RootView: View {
         .sheet(isPresented: $model.showFinish) { FinishSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(isPresented: $model.showImport) { ImportSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(isPresented: $model.showID) { IDPhotoSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
+        .sheet(item: $model.sortJob) { SortSheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(item: $model.albumJob) { AlbumSheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(item: $model.galleryJob) { GallerySheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(item: $model.post) { InstagramSheet(model: model, post: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
@@ -281,7 +284,7 @@ struct RootView: View {
         }
         .overlay { if dropping { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.accent, lineWidth: 3).padding(4).allowsHitTesting(false) } }
     }
-    private static func url(_ p: NSItemProvider) async -> URL? {
+    static func url(_ p: NSItemProvider) async -> URL? {
         await withCheckedContinuation { c in _ = p.loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } }
     }
 
@@ -370,7 +373,7 @@ struct RootView: View {
             Text("Open a photo to start").font(.system(size: 20, weight: .semibold))
             Text("Drop photos or a folder here. JPEG, PNG, HEIC, TIFF and camera RAW all work, and your originals are never changed.")
                 .font(.system(size: 13)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).frame(maxWidth: 380)
-            HStack { Button("Open Photos…") { model.chooseFiles() }.buttonStyle(SmallButton(prominent: true)); Button("Import from Memory Card…") { model.showImport = true }.buttonStyle(SmallButton()) }
+            HStack { Button("Open Photos…") { model.chooseFiles() }.buttonStyle(SmallButton(prominent: true)); Button("Import from Memory Card…") { model.showImport = true }.buttonStyle(SmallButton()); Button("Sort a Folder…") { model.startSort() }.buttonStyle(SmallButton()) }
         }
     }
 
@@ -423,6 +426,13 @@ enum Automation {
             return (l.closed ? "x" : "o") + (n == f.main ? "" : fit == nil ? "?" : fit == .no ? "!" : fit == .close ? "~" : "")
         }.joined() }
         print("FACES", f.shots.count, "photos, main", f.main, "people", rows.joined(separator: " "), "choice", f.choice.sorted { $0.key < $1.key }.map { "\($0.key)<\($0.value)" }, f.status.text, f.problem ?? "")
+    }
+    @MainActor private static func sortState(_ m: AppModel) async {
+        defer { fflush(stdout) }
+        guard let j = m.sortJob else { print("SORT none"); return }
+        let t = Date()
+        while j.isReading || j.isLooking { try? await Task.sleep(for: .milliseconds(30)) }
+        print(String(format: "SORT %.2f s", Date().timeIntervalSince(t)), j.items.count, "files, rest", j.rest, "| " + j.faults.map { "\(j.places.folder($0)) \(j.counts[$0] ?? 0)" }.joined(separator: ", ") + " | " + j.groups.map { "\($0.folder ?? "stays") \($0.items.count)" }.joined(separator: ", "), "| blurred", (j.pages[.blurred] ?? []).prefix(12).map { i in i.url.lastPathComponent + String(format: " %.2f", j.looks[i.shot]?.width ?? 99) }, "nearly", j.nearly.prefix(5).map { i in i.url.lastPathComponent + String(format: " %.2f", j.looks[i.shot]?.width ?? 99) }, "small", j.small.count, "last", j.last?.log.moves.count ?? 0, "typing", NSApp.windows.first { $0.sheetParent != nil }?.firstResponder is NSText, j.problem ?? "")
     }
     @MainActor static func run(_ m: AppModel) {
         let env = ProcessInfo.processInfo.environment
@@ -484,6 +494,50 @@ enum Automation {
                 case "faces-choose": let n = arg.split(separator: ",").compactMap { Int($0) }; m.faces?.choose(n[0], from: n[1]); while m.faces?.isDrawing == true { try? await Task.sleep(for: .milliseconds(20)) }; faceState(m)
                 case "faces-look": m.faces?.look(at: Int(arg)); while m.faces?.isDrawing == true { try? await Task.sleep(for: .milliseconds(20)) }
                 case "faces-save": let t = Date(); if let f = m.faces, await f.save(m) { m.faces = nil }; print(String(format: "SAVED in %.1f s", Date().timeIntervalSince(t)), m.message ?? "-", m.current?.url.lastPathComponent ?? "-", "stars", m.current?.mark ?? 0, "place", (m.current.flatMap(m.place) ?? -1) + 1, "of", m.items.count); fflush(stdout)
+                case "sort": m.startSort(arg.isEmpty ? nil : URL(fileURLWithPath: arg)); await sortState(m)
+                case "sort-start": m.startSort(URL(fileURLWithPath: arg))
+                case "sort-set":            // for example strictness=70|splits=1|raw.on=0|blurred.folder=Bad ones
+                    if let j = m.sortJob {
+                        for kv in arg.split(separator: "|") {
+                            let w = kv.split(separator: "=", maxSplits: 1).map(String.init), v = w.count > 1 ? w[1] : "", on = v == "1"
+                            func rule(_ r: inout SortPlan.Rule) { if w[0].hasSuffix(".on") { r.on = on } else { r.folder = v } }
+                            var p = j.plan
+                            switch w[0].split(separator: ".")[0] {
+                            case "strictness": p.strictness = Double(v) ?? 50
+                            case "splits": p.splits = on
+                            case "apart": p.blurredByType = on
+                            case "subfolders": p.subfolders = on
+                            case "copies": p.copies = on
+                            case "blurred": rule(&p.blurred)
+                            case "faces": rule(&p.faces)
+                            case "eyes": rule(&p.eyes)
+                            case "raw": rule(&p.raw)
+                            case "pictures": rule(&p.pictures)
+                            case "videos": rule(&p.videos)
+                            default: print("unknown rule", w[0])
+                            }
+                            j.plan = p
+                        }
+                        // Reading the folder again starts a little later.
+                        try? await Task.sleep(for: .seconds(0.7))
+                    }
+                    await sortState(m)
+                case "sort-show": if let j = m.sortJob { if arg == "close" || arg == "whole" { j.closeUp = arg == "close" } else { j.shown = arg == "Blurred" ? SortJob.page(.blurred) : arg == "Eyes" ? SortJob.page(.eyes) : arg == "Faces" ? SortJob.page(.face) : arg == "stays" ? "" : arg } }
+                case "sort-flip": if let j = m.sortJob { for n in arg.split(separator: "|") { if let i = j.items.first(where: { $0.url.lastPathComponent == n }) { j.flip(i) } else { print("no", n) } } }; await sortState(m)
+                case "sort-run": let t = Date(); await m.sortJob?.sort(m); if let r = m.sortJob?.report { print(String(format: "SORTED in %.2f s:", Date().timeIntervalSince(t)), r.done, "into", r.folders.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }, "failed", r.failed.map { "\($0.name): \($0.why)" }, "strip", m.items.map { $0.url.path.replacingOccurrences(of: m.sortJob?.folder?.path ?? "-", with: "") }.prefix(8), "now", m.current?.url.lastPathComponent ?? "-") } else { print("SORTED nothing", m.sortJob?.problem ?? "-") }; fflush(stdout)
+                case "sort-undo": let t = Date(); await m.sortJob?.undo(m); print(String(format: "UNDONE in %.2f s", Date().timeIntervalSince(t)), "strip", m.items.map { $0.url.path.replacingOccurrences(of: m.sortJob?.folder?.path ?? "-", with: "") }.prefix(8)); await sortState(m)
+                case "sort-sharp": if let l = m.sortJob?.sharp { m.sortJob = nil; m.open(l); try? await Task.sleep(for: .seconds(1)); print("SHARP", l.count, "open", m.items.count, m.current?.url.lastPathComponent ?? "-"); fflush(stdout) }
+                case "sort-large": if let j = m.sortJob { if arg == "off" { j.large = nil } else if let n = Int(arg) { j.turn(n) } else if let i = j.items.first(where: { $0.url.lastPathComponent == arg }) { j.enlarge(i) }; print("LARGE", j.large.map { "\($0.list[$0.at].url.lastPathComponent) \($0.at + 1) of \($0.list.count)" } ?? "none"); fflush(stdout) }
+                case "sort-scroll":         // points down, and in how many seconds
+                    @MainActor func find(_ v: NSView) -> [NSScrollView] { if let s = v as? NSScrollView { return [s] }; return v.subviews.flatMap(find) }
+                    let n = arg.split(separator: ",").compactMap { Double($0) }
+                    if let v = NSApp.windows.first(where: { $0.sheetParent != nil })?.contentView.map(find)?.filter({ $0.convert($0.bounds, to: nil).minX < 100 }).max(by: { $0.bounds.height < $1.bounds.height }) {
+                        let steps = max(Int(n[1] * 60), 1), from = v.contentView.bounds.origin.y
+                        for i in 1...steps { v.contentView.scroll(to: CGPoint(x: 0, y: from + n[0] * Double(i) / Double(steps))); v.reflectScrolledClipView(v.contentView); try? await Task.sleep(for: .milliseconds(16)) }
+                        print("SCROLLED to", Int(v.contentView.bounds.origin.y), "of", Int(v.documentView?.frame.height ?? 0)); fflush(stdout)
+                    }
+                case "sort-close": m.sortJob = nil
+                case "forget": m.removeSelected(); print("FORGOTTEN, left", m.items.count); fflush(stdout)
                 case "select-first": m.selected = Set(m.shown.prefix(Int(arg) ?? 2).map(\.id))
                 case "menu": print("MENU", m.filterMenu().items.map { $0.isSeparatorItem ? "|" : "\($0.title)\($0.badge.map { " [\($0.stringValue ?? "\($0.itemCount)")]" } ?? "")\($0.isEnabled ? "" : " off")\($0.state == .on ? " ✓" : "")" }.joined(separator: "; ")); fflush(stdout)
                 case "better": if arg == "both" { m.chooseBoth() } else { m.choose(left: arg == "left") }
@@ -632,7 +686,7 @@ enum Automation {
                     for t in [NSEvent.EventType.keyDown, .keyUp] {
                         let codes: [String: UInt16] = ["left": 123, "right": 124, "down": 125, "up": 126, "esc": 53, "return": 36, "space": 49]
                         if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
-                                                    characters: codes[arg] == nil ? arg : "", charactersIgnoringModifiers: codes[arg] == nil ? arg : "", isARepeat: false, keyCode: codes[arg] ?? 0) { if w === main { NSApp.postEvent(e, atStart: false) } else if t != .keyDown || !w.performKeyEquivalent(with: e) { w.sendEvent(e) } }
+                                                    characters: codes[arg] == nil ? arg : "", charactersIgnoringModifiers: codes[arg] == nil ? arg : "", isARepeat: false, keyCode: codes[arg] ?? 0) { if w === main || m.sortJob?.large != nil && arg != "esc" { NSApp.postEvent(e, atStart: false) } else if t != .keyDown || !w.performKeyEquivalent(with: e) { w.sendEvent(e) } }
                         try? await Task.sleep(for: .milliseconds(60))
                     }
                 case "menu-at", "right-menu-at":    // opens the menu there for a moment, prints it and chooses a line of it: "menu-at 211,60,Fujifilm Recipe…"

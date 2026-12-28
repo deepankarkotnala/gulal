@@ -173,6 +173,8 @@ final class AppModel {
     var galleryJob: GalleryJob?
     /// Album pages being laid out.
     var albumJob: AlbumJob?
+    /// A folder that is being sorted.
+    var sortJob: SortJob?
     /// A memory card that was just plugged in.
     var card: URL?
     @ObservationIgnored var cardWatch: NSObjectProtocol?
@@ -595,6 +597,33 @@ final class AppModel {
         else { let next = items[min(index, items.count - 1)...].first { place($0) != nil } ?? shown.last ?? items[0]; show(next.url) }
         rememberSession()
         findSeries()
+    }
+
+    /// Files have moved, for example because their folder was sorted. Their edits, stars and places in the filmstrip stay.
+    func renamed(_ map: [URL: URL]) {
+        guard items.contains(where: { map[$0.url] != nil }) else { return }
+        flush()
+        let at = currentID, chosen = selected, keys = Dictionary(items.compactMap { i in map[i.url].flatMap { u in i.key.map { (u, $0) } } }) { a, _ in a }
+        let catalog = catalog; saving.async { catalog.remember(keys) }
+        var gone = Set<URL>()
+        items = items.map { i in
+            guard let u = map[i.url] else { return i }
+            let n = PhotoItem(url: u); gone.insert(i.url)
+            n.thumb = i.thumb; n.isEdited = i.isEdited; n.key = i.key; n.mark = i.mark; n.check = i.check; n.versions = i.versions
+            return n
+        }
+        loader.forget(gone); thumbed.removeAll { gone.contains($0.id) }
+        rememberSession(); findSeries()
+        if let c = at, let u = map[c] { show(u) }
+        selected = Set(chosen.map { map[$0] ?? $0 })
+        // Those whose edits weren't found yet are looked up at their new place.
+        learn(items.filter { $0.key == nil })
+    }
+    func startSort(_ folder: URL? = nil) {
+        guard sortJob == nil else { return }
+        let j = SortJob(near: current?.url.deletingLastPathComponent())
+        sortJob = j
+        if let folder { j.open(folder) }
     }
 
     /// Adds photos to the end of the filmstrip without showing them.
