@@ -92,9 +92,10 @@ final class SortJob: Identifiable {
         func take(_ run: Int) -> [Result] { lock.lock(); defer { lock.unlock() }; let l = list; list = []; return l.filter { $0.run == run }.map(\.result) }
     }
 
+    static var savedPlan: SortPlan { UserDefaults.standard.data(forKey: "sortPlan").flatMap { try? JSONDecoder().decode(SortPlan.self, from: $0) } ?? SortPlan() }
     init(near: URL?) {
         self.near = near
-        plan = UserDefaults.standard.data(forKey: "sortPlan").flatMap { try? JSONDecoder().decode(SortPlan.self, from: $0) } ?? SortPlan()
+        plan = Self.savedPlan
         queue.maxConcurrentOperationCount = 6; queue.qualityOfService = .userInitiated
     }
 
@@ -526,7 +527,7 @@ struct SortSheet: View {
                 Text(summary(r)).font(.system(size: 12.5, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 if let e = r.failed.first { Text((r.failed.count == 1 ? "One file wasn't \(job.plan.copies ? "copied" : "moved")" : "\(r.failed.count.formatted()) files weren't \(job.plan.copies ? "copied" : "moved"), for example") + " \(e.name): \(e.why)").font(.system(size: 11.5)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).help(r.failed.prefix(30).map { "\($0.name): \($0.why)" }.joined(separator: "\n")) }
                 if job.plan.copies { hint("The originals are still where they were.") }
-                Button { let l = job.sharp; dismiss(); model.open(l) } label: { Text(job.plan.looks ? "Open the Good Photos" : "Open the Photos").frame(maxWidth: .infinity) }.buttonStyle(SmallButton(prominent: true)).keyboardShortcut(.defaultAction).disabled(r.done + r.kept == 0)
+                Button { let l = job.sharp; dismiss(); model.open(l, instead: model.home, from: job.folder) } label: { Text(job.plan.looks ? "Open the Good Photos" : "Open the Photos").frame(maxWidth: .infinity) }.buttonStyle(SmallButton(prominent: true)).keyboardShortcut(.defaultAction).disabled(r.done + r.kept == 0)
                 HStack {
                     Button("Close") { dismiss() }.keyboardShortcut(job.large == nil ? .cancelAction : nil)
                     if !job.plan.copies { Button("Undo") { Task { await job.undo(model) } }.keyboardShortcut("z").disabled(job.last == nil).help("Puts every file back where it was") }

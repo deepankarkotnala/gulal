@@ -310,7 +310,7 @@ struct ImportSheet: View {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(r.photos.prefix(1))) }.disabled(r.photos.isEmpty)
                 Spacer()
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Open in Photery") { dismiss(); model.open(r.photos) }.keyboardShortcut(.defaultAction).disabled(r.photos.isEmpty)
+                Button("Open in Photery") { dismiss(); model.open(r.photos, instead: model.home) }.keyboardShortcut(.defaultAction).disabled(r.photos.isEmpty)
             }
         }
     }

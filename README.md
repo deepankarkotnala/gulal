@@ -28,6 +28,7 @@ No subscription, no account, no upload. Everything, including the automatic mask
 
 | | |
 |---|---|
+| **Home screen** | Every job is a tile: edit, sort a folder, pick the best shots, import a card, albums, Instagram, ID photos and more. Click it, or drop photos or a folder on it |
 | **From the card to the album** | Imports a memory card with a verified second copy, groups similar shots, suggests the best of each, and points out closed eyes and missed focus |
 | **Sort a folder** | Finds the blurred and shaken photos of a shoot and puts them, RAW files, pictures and videos into folders of their own. You see everything before it moves, and one click puts it all back |
 | **Best faces** | One group photo in which everybody looks good. Each person is taken from the shot where their eyes are open, and put into the main photo at full resolution |
@@ -49,6 +50,8 @@ No subscription, no account, no upload. Everything, including the automatic mask
 | **ID and passport photos** | Cut to size, checked against the rules, several on one sheet |
 | **Text** | Couple names, dates and signatures, with Hindi fonts included |
 | **Print and export** | Paper preview, watermark, borders; JPEG, 10-bit HEIC, 16-bit TIFF and PNG in sRGB, Display P3 or Adobe RGB. **Open in Printery** hands photos to the [printing app](https://github.com/deepankarkotnala/printery) |
+
+![The home screen, with a tile for every job](docs/images/home.jpg)
 
 ![Six looks side by side on one photo](docs/images/six-looks.jpg)
 

@@ -4,9 +4,18 @@ How to use each tool, and what to expect from it. Download and overview: [README
 
 Photery was called **Gulal** before version 1.1. When it starts for the first time, it takes over your edits, ratings, looks and settings. The old data stays where it is.
 
+## The home screen
+
+Photery starts with everything you can do, as tiles.
+
+- **Click a tile** and choose the photos, or drop photos or a folder on it. If photos are open already, Photery asks whether you mean those.
+- Photos opened here take the place of those in the filmstrip. Edits and stars stay with every photo, so nothing is lost. **Open…** at the top adds photos to the filmstrip instead.
+- **Continue** goes back to the photos that are open, with Return or Esc as well. **Open again** brings back folders from before; right-click one to take it off the list.
+- **Home** at the top left, or ⇧⌘H, brings you here at any time. To start with your last photos instead, untick **Show this screen when Photery starts**.
+
 ## Sorting a folder
 
-Click **Sort a Folder…** on the start page or in the File menu (**⌥⌘S**) and drop a folder on the window. Photery looks at every photo and shows what would go where. Nothing moves until you click **Sort**.
+Click **Sort a Folder** on the home screen and choose the folder, or drop the folder on that tile. The File menu has it, too (**⌥⌘S**). Photery looks at every photo and shows what would go where. Nothing moves until you click **Sort**.
 
 | What | Goes into |
 |---|---|
@@ -76,7 +85,7 @@ A face with **!** belongs to somebody who sat or stood quite differently there, 
 | ⌥⌘I | Make ready for Instagram | ⌥⌘G | Gallery for the couple |
 | ⌥⌘A | Album pages | | |
 | ⇧⌘I | Import from a memory card | ⌥⌘P | Open in Printery |
-| ⌥⌘S | Sort a folder | | |
+| ⌥⌘S | Sort a folder | ⇧⌘H | Home screen |
 | Hold Space | Move the photo while painting | ⇧⌘S | Copy this photo's edits to the selection |
 
 Double-click a slider's name to reset it. Hold Shift while dragging for fine control. ⌘-click or Shift-click photos in the filmstrip to select several.

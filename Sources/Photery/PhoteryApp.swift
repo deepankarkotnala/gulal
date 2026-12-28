@@ -40,12 +40,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor func start(_ m: AppModel) {
         guard model == nil else { return }
         model = m
-        if waiting.isEmpty { m.restoreSession() } else { m.open(waiting); waiting = [] }
+        // Started with a photo from Finder: straight to it.
+        if waiting.isEmpty { m.restoreSession() } else { m.home = false; m.open(waiting); waiting = [] }
         installKeys(m)
         Automation.run(m)
     }
     func application(_ app: NSApplication, open urls: [URL]) {
-        if let model { MainActor.assumeIsolated { model.open(urls) } } else { waiting += urls }
+        if let model { MainActor.assumeIsolated { model.open(urls, instead: model.home) } } else { waiting += urls }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     /// Changes to other photos are written to the end first, and an export isn't cut off without a question.
@@ -71,10 +72,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { e in
             if e.type == .flagsChanged { let o = e.modifierFlags.contains(.option); if m.optionDown != o { m.optionDown = o }; return e }
             if e.type == .keyDown, e.charactersIgnoringModifiers == "a", e.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command, !typing(e), e.window?.attachedSheet == nil, e.window?.sheetParent == nil {
-                m.selectAll(); return nil
+                if !m.home { m.selectAll() }; return nil
             }
             if e.type == .keyDown, let j = m.sortJob, j.large != nil, e.window?.sheetParent != nil, !typing(e), e.modifierFlags.intersection([.command, .option, .control]).isEmpty, j.key(e.keyCode, e.charactersIgnoringModifiers?.lowercased()) { return nil }
             guard e.window?.attachedSheet == nil, e.window?.sheetParent == nil else { return e }
+            // The photo behind the home screen can't be seen, so no key may change it.
+            if m.home {
+                if e.type == .keyDown, e.keyCode == 53, e.modifierFlags.intersection([.command, .option, .control]).isEmpty, !m.items.isEmpty { m.leaveHome(); return nil }
+                return e
+            }
             // From the search field, too, the arrows go through what was found.
             if e.type == .keyDown, m.searchingLooks, typing(e), e.keyCode == 125 || e.keyCode == 126, !m.picking { m.stepLook(e.keyCode == 125 ? 1 : -1); return nil }
             guard !typing(e), e.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return e }
@@ -166,61 +172,67 @@ struct MenuCommands: Commands {
     @Bindable var model: AppModel
     private var typing: Bool { NSApp.keyWindow?.firstResponder is NSText }
     /// While another window lies over the photo, undo must not change the photo behind it.
-    private var covered: Bool { NSApp.keyWindow?.sheetParent != nil || NSApp.mainWindow?.attachedSheet != nil }
+    private var covered: Bool { model.home || NSApp.keyWindow?.sheetParent != nil || NSApp.mainWindow?.attachedSheet != nil }
+    /// Nothing to work on that one could see.
+    private var off: Bool { !model.hasPhoto || model.home }
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Photos…") { model.chooseFiles() }.keyboardShortcut("o")
+            Button("Home") { model.goHome() }.keyboardShortcut("h", modifiers: [.command, .shift]).disabled(model.home)
+            Divider()
+            Button("Open Photos…") { model.home ? model.begin(.edit) : model.chooseFiles() }.keyboardShortcut("o")
             Button("Import Presets and LUTs…") { model.chooseLooks() }.keyboardShortcut("i")
-            Button("Match a Photo's Look…") { model.chooseMatch() }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(!model.hasPhoto)
+            Button("Match a Photo's Look…") { model.chooseMatch() }.keyboardShortcut("m", modifiers: [.command, .shift]).disabled(off)
             Divider()
             Button("Import from Memory Card…") { model.showImport = true }.keyboardShortcut("i", modifiers: [.command, .shift])
-            Button("Sort a Folder…") { model.startSort() }.keyboardShortcut("s", modifiers: [.command, .option])
+            Button("Sort a Folder…") { model.home ? model.begin(.sort) : model.startSort() }.keyboardShortcut("s", modifiers: [.command, .option])
             Divider()
-            Button("Export…") { model.showExport = true }.keyboardShortcut("e").disabled(!model.hasPhoto)
-            if AppModel.printery != nil { Button("Open in Printery") { model.openInPrintery() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.hasPhoto) }
-            Button("Instagram…") { model.startInstagram() }.keyboardShortcut("i", modifiers: [.command, .option]).disabled(!model.hasPhoto)
-            Button("Gallery for the Couple…") { model.startGallery() }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(!model.hasPhoto)
+            Button("Export…") { model.showExport = true }.keyboardShortcut("e").disabled(off)
+            if AppModel.printery != nil { Button("Open in Printery") { model.openInPrintery() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(off) }
+            Button("Instagram…") { model.startInstagram() }.keyboardShortcut("i", modifiers: [.command, .option]).disabled(off)
+            Button("Gallery for the Couple…") { model.startGallery() }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(off)
             Button("Favourites from a Copied Message…") { model.readFavourites() }
-            if AppModel.collagery != nil { Button("Open in Collagery") { model.openInCollagery() }.disabled(!model.hasPhoto) }
-            Button("Album Pages…") { model.startAlbum() }.keyboardShortcut("a", modifiers: [.command, .option]).disabled(!model.hasPhoto)
-            Button("ID and Passport Photos…") { model.showID = true }.disabled(!model.hasPhoto)
+            if AppModel.collagery != nil { Button("Open in Collagery") { model.openInCollagery() }.disabled(off) }
+            Button("Album Pages…") { model.startAlbum() }.keyboardShortcut("a", modifiers: [.command, .option]).disabled(off)
+            Button("ID and Passport Photos…") { model.showID = true }.disabled(off)
             Divider()
-            Button("Remove from Filmstrip") { model.removeSelected() }.keyboardShortcut(.delete).disabled(model.items.isEmpty)
+            Button("Remove from Filmstrip") { model.removeSelected() }.keyboardShortcut(.delete).disabled(model.items.isEmpty || model.home)
         }
-        CommandGroup(replacing: .printItem) { Button("Print…") { model.showPrint = true }.keyboardShortcut("p").disabled(!model.hasPhoto) }
+        CommandGroup(replacing: .printItem) { Button("Print…") { model.showPrint = true }.keyboardShortcut("p").disabled(off) }
         CommandGroup(replacing: .undoRedo) {
             // While a text field is active, undo belongs to the typing in it.
             Button("Undo") { if typing { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else if !covered { model.undo() } }.keyboardShortcut("z")
             Button("Redo") { if typing { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else if !covered { model.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandMenu("Photo") {
-            Button("Auto Light") { model.auto() }.keyboardShortcut("u")
-            Button("Copy Edits") { model.copyStyle() }.keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Paste Edits to Selected Photos") { model.pasteStyle() }.keyboardShortcut("v", modifiers: [.command, .shift]).disabled(model.clipboard == nil)
-            Button("Save Preset…") { model.askPresetName = true }
+            Button("Auto Light") { model.auto() }.keyboardShortcut("u").disabled(model.home)
+            Button("Copy Edits") { model.copyStyle() }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(model.home)
+            Button("Paste Edits to Selected Photos") { model.pasteStyle() }.keyboardShortcut("v", modifiers: [.command, .shift]).disabled(model.clipboard == nil || model.home)
+            Button("Save Preset…") { model.askPresetName = true }.disabled(model.home)
             Divider()
-            Button("Select All Photos") { model.selectAll() }.keyboardShortcut("a", modifiers: [.command, .shift])
-            Button("Copy This Photo's Edits to the Selection") { model.syncSelection() }.keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.selected.count < 2)
-            Button("Match Light and Skin of the Selection to This Photo") { model.matchSelection() }.keyboardShortcut("m", modifiers: [.command, .option]).disabled(model.selected.count < 2 || model.matching != nil)
+            Button("Select All Photos") { model.selectAll() }.keyboardShortcut("a", modifiers: [.command, .shift]).disabled(model.home)
+            Button("Copy This Photo's Edits to the Selection") { model.syncSelection() }.keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.selected.count < 2 || model.home)
+            Button("Match Light and Skin of the Selection to This Photo") { model.matchSelection() }.keyboardShortcut("m", modifiers: [.command, .option]).disabled(model.selected.count < 2 || model.matching != nil || model.home)
             Divider()
-            Button("Finish Selected Photos…") { model.showFinish = true }.keyboardShortcut("f", modifiers: [.command, .option]).disabled(!model.hasPhoto || model.finishing != nil)
-            Button("Looks Side by Side  (L)") { model.toggleWall() }.disabled(!model.hasPhoto)
+            Button("Finish Selected Photos…") { model.showFinish = true }.keyboardShortcut("f", modifiers: [.command, .option]).disabled(off || model.finishing != nil)
+            Button("Looks Side by Side  (L)") { model.toggleWall() }.disabled(off)
             Divider()
-            Button("Straighten Automatically") { model.straighten() }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(!model.hasPhoto)
-            Button("New Black-and-White Version") { model.addVersion(.mono) }.keyboardShortcut("b", modifiers: [.command, .shift]).disabled(!model.hasPhoto)
-            Button("Fujifilm Recipe…") { model.startRecipe() }.keyboardShortcut("f", modifiers: [.command, .shift])
+            Button("Straighten Automatically") { model.straighten() }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(off)
+            Button("New Black-and-White Version") { model.addVersion(.mono) }.keyboardShortcut("b", modifiers: [.command, .shift]).disabled(off)
+            Button("Fujifilm Recipe…") { model.startRecipe() }.keyboardShortcut("f", modifiers: [.command, .shift]).disabled(model.home)
             Divider()
-            Button("Reset All Edits") { model.resetAll() }.keyboardShortcut("r", modifiers: [.command, .shift])
+            Button("Reset All Edits") { model.resetAll() }.keyboardShortcut("r", modifiers: [.command, .shift]).disabled(model.home)
         }
         CommandMenu("Pick") {
-            Button(model.picking ? "Back to Editing  (E)" : "Pick the Best Shots  (P)") { model.picking.toggle() }.disabled(model.items.count < 2)
-            Button("Compare Side by Side  (C)") { model.startDuel() }.disabled(model.items.count < 2)
-            Button("Best Faces for a Group Photo…  (G)") { model.startBestFaces() }.disabled(model.items.count < 2)
+            Button(model.picking ? "Back to Editing  (E)" : "Pick the Best Shots  (P)") { model.picking.toggle() }.disabled(model.items.count < 2 || model.home)
+            Button("Compare Side by Side  (C)") { model.startDuel() }.disabled(model.items.count < 2 || model.home)
+            Button("Best Faces for a Group Photo…  (G)") { model.startBestFaces() }.disabled(model.items.count < 2 || model.home)
             Divider()
-            ForEach((1..<6).reversed(), id: \.self) { n in Button("\(String(repeating: "★", count: n))  (\(n))") { model.mark(n) } }
-            Button("No Rating  (0)") { model.mark(0) }
-            Button("Reject  (X)") { model.reject() }
-            Button("Keep This, Reject the Similar Ones  (K)") { model.keepOnlyThis() }
+            Group {
+                ForEach((1..<6).reversed(), id: \.self) { n in Button("\(String(repeating: "★", count: n))  (\(n))") { model.mark(n) } }
+                Button("No Rating  (0)") { model.mark(0) }
+                Button("Reject  (X)") { model.reject() }
+                Button("Keep This, Reject the Similar Ones  (K)") { model.keepOnlyThis() }
+            }.disabled(model.home)
             Divider()
             Toggle("Go to the Next Photo After Rating", isOn: $model.movesOn)
             if !model.isChecking { Button("Check for Closed Eyes, Focus and Similar Shots") { model.checkPhotos() } } else { Button("Stop Checking") { model.stopChecking() } }
@@ -242,20 +254,12 @@ struct RootView: View {
     @State private var dropping = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            HStack(spacing: 0) {
-                if !model.picking {
-                    LooksPanel(model: model).frame(width: 236)
-                    Theme.line.frame(width: 1)
-                }
-                stage
-                if !model.picking {
-                    Theme.line.frame(width: 1)
-                    rightPanel.frame(width: 292)
-                }
+        ZStack {
+            // Stays as it is behind the home screen, so that coming back takes no time.
+            workspace.allowsHitTesting(!model.home).accessibilityHidden(model.home)
+            if model.home {
+                HomeView(model: model).overlay(alignment: .bottomTrailing) { FinishProgress(model: model).padding(14) }.overlay(alignment: .bottom) { notes.padding(.bottom, 16) }
             }
-            if model.items.count > 1 { Theme.line.frame(height: 1); PhotoBar(model: model); Filmstrip(model: model) }
         }
         .background(Theme.panel).foregroundStyle(Theme.text)
         .ignoresSafeArea(.container, edges: .top)
@@ -278,12 +282,30 @@ struct RootView: View {
             Task { @MainActor in
                 var urls: [URL] = []
                 for p in providers { if let u = await Self.url(p) { urls.append(u) } }
-                model.open(urls)
+                model.open(urls, instead: model.home)
             }
             return true
         }
         .overlay { if dropping { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.accent, lineWidth: 3).padding(4).allowsHitTesting(false) } }
     }
+    private var workspace: some View {
+        VStack(spacing: 0) {
+            topBar
+            HStack(spacing: 0) {
+                if !model.picking {
+                    LooksPanel(model: model).frame(width: 236)
+                    Theme.line.frame(width: 1)
+                }
+                stage
+                if !model.picking {
+                    Theme.line.frame(width: 1)
+                    rightPanel.frame(width: 292)
+                }
+            }
+            if model.items.count > 1 { Theme.line.frame(height: 1); PhotoBar(model: model); Filmstrip(model: model) }
+        }
+    }
+
     static func url(_ p: NSItemProvider) async -> URL? {
         await withCheckedContinuation { c in _ = p.loadObject(ofClass: URL.self) { u, _ in c.resume(returning: u) } }
     }
@@ -291,7 +313,8 @@ struct RootView: View {
     private var topBar: some View {
         HStack(spacing: 6) {
             Spacer().frame(width: 74)                 // window buttons
-            Button("Open…") { model.chooseFiles() }.buttonStyle(SmallButton())
+            Button { model.goHome() } label: { Label("Home", systemImage: "house") }.buttonStyle(SmallButton()).help("Sort a folder, pick, import, and everything else one can begin (⇧⌘H)")
+            Button("Open…") { model.chooseFiles() }.buttonStyle(SmallButton()).help("Adds photos to those that are open (⌘O)")
             VStack(alignment: .leading, spacing: 0) {
                 if let c = model.current { Text(c.url.lastPathComponent).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle) }
                 if let s = model.photo?.summary, !s.isEmpty { Text(s).font(.system(size: 10.5)).foregroundStyle(Theme.dim).lineLimit(1) }
@@ -349,8 +372,10 @@ struct RootView: View {
         .clipped()
         .overlay(alignment: .top) { CardBanner(model: model) }
         .overlay(alignment: .bottomTrailing) { FinishProgress(model: model).padding(14) }
-        .overlay { if model.items.isEmpty { empty } else if model.isLoading { ProgressView().controlSize(.regular) } }
-        .overlay(alignment: .bottom) {
+        .overlay { if model.isLoading { ProgressView().controlSize(.regular) } }
+        .overlay(alignment: .bottom) { if !model.home { notes.padding(.bottom, model.duel == nil ? 16 : 64) } }          // above the buttons for comparing
+    }
+    private var notes: some View {
             VStack(spacing: 8) {
                 if model.showBefore { note("Original") }
                 if let p = model.exportProgress { note("Exporting \(min(p.done + 1, p.total)) of \(p.total)…") }
@@ -361,20 +386,11 @@ struct RootView: View {
                 if model.cleaning { note("Removing noise… The very first time takes a few seconds.") }
                 if let p = model.matching { note("Matching light and skin… \(p.done) of \(p.total)") }
                 if let m = model.message { note(m) }
-            }.padding(.bottom, model.duel == nil ? 16 : 64).allowsHitTesting(false)          // above the buttons for comparing
-        }
+            }.allowsHitTesting(false)
     }
     private func note(_ s: String) -> some View {
         Text(s).font(.system(size: 12.5)).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8)
             .background(Color(white: 0.08).opacity(0.92), in: RoundedRectangle(cornerRadius: 8)).frame(maxWidth: 460)
-    }
-    private var empty: some View {
-        VStack(spacing: 14) {
-            Text("Open a photo to start").font(.system(size: 20, weight: .semibold))
-            Text("Drop photos or a folder here. JPEG, PNG, HEIC, TIFF and camera RAW all work, and your originals are never changed.")
-                .font(.system(size: 13)).foregroundStyle(Theme.dim).multilineTextAlignment(.center).frame(maxWidth: 380)
-            HStack { Button("Open Photos…") { model.chooseFiles() }.buttonStyle(SmallButton(prominent: true)); Button("Import from Memory Card…") { model.showImport = true }.buttonStyle(SmallButton()); Button("Sort a Folder…") { model.startSort() }.buttonStyle(SmallButton()) }
-        }
     }
 
     private var rightPanel: some View {
@@ -444,6 +460,31 @@ enum Automation {
                 let p = step.split(separator: " ", maxSplits: 1).map(String.init), arg = p.count > 1 ? p[1] : ""
                 switch p[0] {
                 case "open": m.open(arg.split(separator: "|").map { URL(fileURLWithPath: String($0)) })
+                case "home": if arg == "off" { m.leaveHome() } else { m.goHome() }
+                case "drop-at":              // x,y and files with | between them: lets them go over that place
+                    let q = arg.split(separator: " ", maxSplits: 1).map(String.init), n = q[0].split(separator: ",").compactMap { Double($0) }
+                    guard q.count > 1, let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let c = w.contentView else { break }
+                    let d = FakeDrag(q[1].split(separator: "|").map { URL(fileURLWithPath: String($0)) }, CGPoint(x: n[0], y: w.frame.height - n[1]), w)
+                    // SwiftUI lays an invisible view of its own over each place that takes files. The frontmost one gets them.
+                    func target(_ v: NSView) -> NSView? { v.subviews.reversed().lazy.compactMap(target).first ?? (!v.isHidden && !v.registeredDraggedTypes.isEmpty && v.bounds.contains(v.convert(d.draggingLocation, from: nil)) ? v : nil) }
+                    let v = target(c)
+                    let into = v?.draggingEntered(d).rawValue ?? 0; try? await Task.sleep(for: .milliseconds(120)); _ = v?.draggingUpdated(d); try? await Task.sleep(for: .milliseconds(250))
+                    if let f = midDrag { midDrag = nil; shoot(f) }
+                    let ready = v?.prepareForDragOperation(d) ?? false, done = ready && v?.performDragOperation(d) == true; v?.concludeDragOperation(d); v?.draggingEnded(d)
+                    print("DROPPED", into, ready, done); fflush(stdout)
+                case "close-all": m.showFinish = false; m.showImport = false; m.showID = false; m.showPrint = false; m.showExport = false; m.sortJob = nil; m.albumJob = nil; m.galleryJob = nil; m.post = nil; m.faces = nil; try? await Task.sleep(for: .milliseconds(500))
+                case "asked": if let w = popover { print("ASKED", Int(w.frame.width), Int(w.frame.height)); if !arg.isEmpty { shoot(arg, of: w) } } else { print("ASKED nothing") }; fflush(stdout)
+                case "answer-asked": if let w = popover { let n = arg.split(separator: ",").compactMap { Double($0) }; await mouse(CGPoint(x: n[0], y: n[1]), nil, clicks: 1, in: w) } else { print("NOTHING ASKED"); fflush(stdout) }
+                case "scroll-at":            // what the wheel with ⌘ would turn at this place
+                    let n = arg.split(separator: ",").compactMap { Double($0) }
+                    if let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let c = w.contentView, let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 5, wheel2: 0, wheel3: 0) {
+                        let v = c.hitTest(c.superview?.convert(CGPoint(x: n[0], y: w.frame.height - n[1]), from: nil) ?? .zero), was = m.zoom
+                        e.flags = .maskCommand; if let q = NSEvent(cgEvent: e) { v?.scrollWheel(with: q) }
+                        print("SCROLL", v.map { String(describing: type(of: $0)).prefix(40) } ?? "nothing", "zoom", was ?? 0, "then", m.zoom ?? 0); fflush(stdout)
+                    }
+                case "home-is": print("HOME", m.home ? "yes" : "no", m.items.count, "open, chosen", m.selected.count, m.current?.url.lastPathComponent ?? "-", m.picking ? "picking" : "", "| again:", m.recent.map { "\($0.title), \($0.line)" }.joined(separator: "; "), "| offers:", HomeJob.allCases.compactMap { j in m.offer(j).map { "\(j.rawValue): \($0)" } }.joined(separator: "; ")); fflush(stdout)
+                case "begin": let q = arg.split(separator: " ", maxSplits: 1).map(String.init); if let j = HomeJob(rawValue: q[0]) { if q.count > 1 { m.begin(j, with: q[1].split(separator: "|").map { URL(fileURLWithPath: String($0)) }) } else { await m.begin(j, withOpenPhotosAs: .asChosen) } }
+                case "sheets": print("SHEETS", ["finish": m.showFinish, "import": m.showImport, "id": m.showID, "print": m.showPrint, "sort": m.sortJob != nil, "album": m.albumJob != nil, "gallery": m.galleryJob != nil, "instagram": m.post != nil, "faces": m.faces != nil].filter(\.value).keys.sorted().joined(separator: " "), "| chosen", m.selected.count, "|", m.message ?? "-"); fflush(stdout)
                 case "wait": try? await Task.sleep(for: .seconds(Double(arg) ?? 1))
                 case "look": m.newUndoStep(); m.adj.look = LookSelection(id: m.library.luts.first { $0.name == arg }?.id ?? arg)
                 case "tool": m.tool = Tool(rawValue: arg) ?? .edit
@@ -526,7 +567,7 @@ enum Automation {
                 case "sort-flip": if let j = m.sortJob { for n in arg.split(separator: "|") { if let i = j.items.first(where: { $0.url.lastPathComponent == n }) { j.flip(i) } else { print("no", n) } } }; await sortState(m)
                 case "sort-run": let t = Date(); await m.sortJob?.sort(m); if let r = m.sortJob?.report { print(String(format: "SORTED in %.2f s:", Date().timeIntervalSince(t)), r.done, "into", r.folders.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }, "failed", r.failed.map { "\($0.name): \($0.why)" }, "strip", m.items.map { $0.url.path.replacingOccurrences(of: m.sortJob?.folder?.path ?? "-", with: "") }.prefix(8), "now", m.current?.url.lastPathComponent ?? "-") } else { print("SORTED nothing", m.sortJob?.problem ?? "-") }; fflush(stdout)
                 case "sort-undo": let t = Date(); await m.sortJob?.undo(m); print(String(format: "UNDONE in %.2f s", Date().timeIntervalSince(t)), "strip", m.items.map { $0.url.path.replacingOccurrences(of: m.sortJob?.folder?.path ?? "-", with: "") }.prefix(8)); await sortState(m)
-                case "sort-sharp": if let l = m.sortJob?.sharp { m.sortJob = nil; m.open(l); try? await Task.sleep(for: .seconds(1)); print("SHARP", l.count, "open", m.items.count, m.current?.url.lastPathComponent ?? "-"); fflush(stdout) }
+                case "sort-sharp": if let l = m.sortJob?.sharp { let f = m.sortJob?.folder; m.sortJob = nil; m.open(l, instead: m.home, from: f); try? await Task.sleep(for: .seconds(1)); print("SHARP", l.count, "open", m.items.count, m.current?.url.lastPathComponent ?? "-"); fflush(stdout) }
                 case "sort-large": if let j = m.sortJob { if arg == "off" { j.large = nil } else if let n = Int(arg) { j.turn(n) } else if let i = j.items.first(where: { $0.url.lastPathComponent == arg }) { j.enlarge(i) }; print("LARGE", j.large.map { "\($0.list[$0.at].url.lastPathComponent) \($0.at + 1) of \($0.list.count)" } ?? "none"); fflush(stdout) }
                 case "sort-scroll":         // points down, and in how many seconds
                     @MainActor func find(_ v: NSView) -> [NSScrollView] { if let s = v as? NSScrollView { return [s] }; return v.subviews.flatMap(find) }
@@ -799,9 +840,11 @@ enum Automation {
     }
     @MainActor private static var serial = 1000
     @MainActor private static var direct = false, midDrag: String?
-    @MainActor private static func mouse(_ a: CGPoint, _ b: CGPoint?, clicks: Int) async {
+    /// The little window that hangs on a button.
+    @MainActor private static var popover: NSWindow? { NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") } }
+    @MainActor private static func mouse(_ a: CGPoint, _ b: CGPoint?, clicks: Int, in other: NSWindow? = nil) async {
         guard let main = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { return }
-        let w = main.attachedSheet ?? main, h = w.frame.height
+        let w = other ?? main.attachedSheet ?? main, h = w.frame.height
         func send(_ t: NSEvent.EventType, _ q: CGPoint, _ n: Int) async {
             serial += t == .leftMouseDown ? 1 : 0
             if let e = NSEvent.mouseEvent(with: t, location: CGPoint(x: q.x, y: h - q.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
@@ -831,16 +874,34 @@ enum Automation {
     }
 
     /// Saves a picture of Photery's own window (or the sheet on it).
-    @MainActor private static func shoot(_ path: String) {
+    @MainActor private static func shoot(_ path: String, of other: NSWindow? = nil) {
         typealias Make = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let main = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }),
               let f = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
-        let window = main.attachedSheet ?? main
+        let window = other ?? main.attachedSheet ?? main
         if CGDisplayIsAsleep(CGMainDisplayID()) != 0 || (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] != nil { draw(window, path); return }
         guard let cg = unsafeBitCast(f, to: Make.self)(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
               let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil) else { print("no picture"); return }
         CGImageDestinationAddImage(d, cg, nil)
         CGImageDestinationFinalize(d)
         print("shot", cg.width, cg.height); fflush(stdout)
+    }
+}
+
+/// Files on their way to a window, for checks without a mouse.
+private final class FakeDrag: NSObject, NSDraggingInfo {
+    let draggingPasteboard = NSPasteboard(name: .init("photery.check")), draggingLocation: NSPoint, draggingDestinationWindow: NSWindow?, files: [URL]
+    init(_ files: [URL], _ at: CGPoint, _ w: NSWindow) { self.files = files; draggingLocation = at; draggingDestinationWindow = w; draggingPasteboard.clearContents(); draggingPasteboard.writeObjects(files.map { $0 as NSURL }) }
+    var draggingSourceOperationMask: NSDragOperation { [.copy, .generic] }
+    var draggedImageLocation: NSPoint { draggingLocation }
+    var draggedImage: NSImage? { nil }
+    var draggingSource: Any? { nil }
+    var draggingSequenceNumber: Int { 7 }
+    var draggingFormation = NSDraggingFormation.default, animatesToDestination = false, numberOfValidItemsForDrop = 1
+    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+    func slideDraggedImage(to p: NSPoint) {}
+    func resetSpringLoading() {}
+    func enumerateDraggingItems(options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass], searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {
+        var stop: ObjCBool = false; for (i, u) in files.enumerated() where !stop.boolValue { block(NSDraggingItem(pasteboardWriter: u as NSURL), i, &stop) }
     }
 }

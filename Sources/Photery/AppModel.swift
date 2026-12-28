@@ -43,7 +43,7 @@ final class AppModel {
     let library = Library()
     let engine = Engine.shared
 
-    var items: [PhotoItem] = [] { didSet { byURL = Dictionary(items.map { ($0.url, $0) }) { a, _ in a }; refilter(); if items.count < 2, picking { picking = false } } }
+    var items: [PhotoItem] = [] { didSet { byURL = Dictionary(items.map { ($0.url, $0) }) { a, _ in a }; refilter(); if items.count < 2, picking { picking = false }; if items.isEmpty, !home { home = true } } }
     /// The photos in the filmstrip: all of them, or those the filter lets through.
     private(set) var shown: [PhotoItem] = []
     var filter = ShowFilter.all { didSet { if filter != oldValue { refilter() } } }
@@ -55,6 +55,11 @@ final class AppModel {
     /// Changes far less often than the photo itself, which spares the menus from being built again at every step.
     private(set) var hasPhoto = false
     var isLoading = false
+    /// The first screen, with everything one can begin. Open photos wait behind it as they are.
+    var home = AppModel.startsAtHome || (UserDefaults.standard.stringArray(forKey: "session") ?? []).isEmpty { didSet { if oldValue, !home { redraw() } } }
+    static var startsAtHome: Bool { UserDefaults.standard.object(forKey: "startsAtHome") as? Bool ?? true }
+    /// What was opened before, for the home screen.
+    var recent: [Recent] = UserDefaults.standard.data(forKey: "recent").flatMap { try? JSONDecoder().decode([Recent].self, from: $0) } ?? [] { didSet { if recent != oldValue, let d = try? JSONEncoder().encode(recent) { UserDefaults.standard.set(d, forKey: "recent") } } }
     @ObservationIgnored private(set) var isOpening = false
     var message: String?
 
@@ -341,37 +346,53 @@ final class AppModel {
         if p.runModal() == .OK { open(p.urls) }
     }
 
-    func open(_ urls: [URL]) {
+    /// `instead`: in place of the photos in the filmstrip, as from the home screen. Edits and ratings stay with every photo, so nothing is lost. Then the job begins.
+    /// `from` is the folder they all belong to, if it isn't the one they lie in, as after sorting.
+    func open(_ urls: [URL], instead: Bool = false, from folder: URL? = nil, then job: HomeJob = .edit) {
         let luts = urls.filter { ["cube", "3dl", "xmp", "lrtemplate", "zip"].contains($0.pathExtension.lowercased()) }
         if !luts.isEmpty { importLooks(luts) }
         let rest = urls.filter { !luts.contains($0) }
         guard !rest.isEmpty else { return }
         Task {
             // Reading a large folder happens off the main thread.
-            let found = await Task.detached { () -> [URL] in
+            let aside = SortJob.savedPlan.aside, before = recent
+            let (found, list) = await Task.detached { () -> ([URL], [Recent]) in
                 var out: [URL] = []
                 for u in rest {
-                    if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                        let inside = (try? FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
-                        out += inside.filter(Photo.isPhoto).sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-                    } else if Photo.isPhoto(u) { out.append(u) }
+                    if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { out += Photo.inside(u, leaving: aside) } else if Photo.isPhoto(u) { out.append(u) }
                 }
-                return out.map(\.standardizedFileURL)
+                out = out.map(\.standardizedFileURL)
+                return (out, out.isEmpty ? before : Recent.adding(folder.map { [$0] } ?? rest, out, to: before))
             }.value
-            guard !found.isEmpty else { say("No photos found there."); return }
-            var seen = Set(items.map(\.url))
+            guard !found.isEmpty else { if items.isEmpty { home = true }; say("No photos found there."); return }
+            recent = list
+            if instead { leaveOpenPhotos() }
+            var seen = Set(instead ? [] : items.map(\.url))
             let new = found.filter { seen.insert($0).inserted }.map(PhotoItem.init)
             filter = .all
-            items += new
+            if instead { items = new } else { items += new }
+            home = false
             rememberSession()
             show(found[0])
             learn(new)
+            if job != .edit { await begin(job, withOpenPhotosAs: .all) }
         }
+    }
+    /// Before other photos take the place of these: everything is saved, and nothing works on them any more.
+    private func leaveOpenPhotos() {
+        spreadNow(); learnTaste(); flush(); endChecking()
+        duel = nil; wall = nil; picking = false; tool = .edit; allSeries = []
+        let gone = Set(items.map(\.url)); loader.forget(gone); thumbed = []; selected = []
+        markSteps = []; markRedo = []; canUndoMark = false; canRedoMark = false
+        currentID = nil; photo = nil; setQuietly(Adjustments())
     }
 
     func restoreSession() {
         guard items.isEmpty, let paths = UserDefaults.standard.stringArray(forKey: "session") else { return }
         items = paths.map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }.map(PhotoItem.init)
+        home = items.isEmpty || Self.startsAtHome
+        // Until version 1.8 nobody kept what was opened before.
+        if recent.isEmpty, !items.isEmpty { let u = items.map(\.url); recent = Recent.adding(u, u, to: []) }
         learn(items)
         if let last = UserDefaults.standard.string(forKey: "sessionCurrent").map({ URL(fileURLWithPath: $0) }), items.contains(where: { $0.url == last }) { show(last) }
         else if let f = items.first { show(f.url) }
@@ -601,6 +622,7 @@ final class AppModel {
 
     /// Files have moved, for example because their folder was sorted. Their edits, stars and places in the filmstrip stay.
     func renamed(_ map: [URL: URL]) {
+        if !map.isEmpty { recent = recent.map { $0.following(map) } }
         guard items.contains(where: { map[$0.url] != nil }) else { return }
         flush()
         let at = currentID, chosen = selected, keys = Dictionary(items.compactMap { i in map[i.url].flatMap { u in i.key.map { (u, $0) } } }) { a, _ in a }

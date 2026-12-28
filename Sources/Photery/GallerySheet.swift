@@ -310,7 +310,7 @@ extension AppModel {
         if !open.isEmpty { include(open) }
         let all = found + open
         guard let first = all.first else { say("None of these photos could be found. They may have been moved."); return }
-        filter = .all
+        filter = .all; home = false
         if stars { change(Dictionary(all.map { ($0, 5) }) { a, _ in a }) }
         show(items.first { all.contains($0.url) }?.url ?? first)
         selected = Set(all)
