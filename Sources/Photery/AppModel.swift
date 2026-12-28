@@ -50,7 +50,16 @@ final class AppModel {
     var currentID: URL? { didSet { if currentID != oldValue { current = currentID.flatMap { byURL[$0] } } } }
     private(set) var current: PhotoItem?
     @ObservationIgnored private var byURL: [URL: PhotoItem] = [:]
-    var selected: Set<URL> = []
+    /// The photos chosen in the filmstrip, and how.
+    var choice = PhotoChoice()
+    var selected: Set<URL> { get { choice.ids } set { choice.choose(newValue) } }
+    /// An edit of the open photo goes on the other selected ones, too.
+    var spreads: Bool { choice.spreads(from: currentID) }
+    /// What the arrow keys go through: that which was clicked last. In between, ← and → change the photo, and ↑ and ↓ the look.
+    enum Arrows { case both, photos, looks }
+    var arrows = Arrows.both
+    /// Takes the keys back from a text field.
+    @ObservationIgnored var takeKeys: () -> Void = {}
     var photo: Photo? { didSet { if hasPhoto != (photo != nil) { hasPhoto = photo != nil } } }
     /// Changes far less often than the photo itself, which spares the menus from being built again at every step.
     private(set) var hasPhoto = false
@@ -250,8 +259,9 @@ final class AppModel {
     @ObservationIgnored private var later: (() -> Void)?
     @ObservationIgnored private var thumbJobs: [PhotoItem] = []
     @ObservationIgnored private var thumbJobTask: Task<Void, Never>?
-    @ObservationIgnored private var visibleLooks: Set<String> = []
-    @ObservationIgnored private var freshLooks: Set<String> = []
+    @ObservationIgnored private var lookWatch = PictureWatch()
+    /// The photo in the small pictures of the looks.
+    @ObservationIgnored private var lookThumbsOf: URL?
     @ObservationIgnored private var lastChange = Date.distantPast
     @ObservationIgnored private var quiet = false           // set while loading or undoing
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -368,9 +378,10 @@ final class AppModel {
             recent = list
             if instead { leaveOpenPhotos() }
             var seen = Set(instead ? [] : items.map(\.url))
-            let new = found.filter { seen.insert($0).inserted }.map(PhotoItem.init)
+            // Those that were open already go on as they are, with their pictures: for the filmstrip, a photo with the same address is the same one, so it wouldn't ask for its picture again.
+            let new = found.filter { seen.insert($0).inserted }.map { byURL[$0] ?? PhotoItem(url: $0) }
             filter = .all
-            if instead { items = new } else { items += new }
+            if instead { items = new; thumbed.removeAll { byURL[$0.url] !== $0 } } else { items += new }
             home = false
             rememberSession()
             show(found[0])
@@ -382,8 +393,10 @@ final class AppModel {
     private func leaveOpenPhotos() {
         spreadNow(); learnTaste(); flush(); endChecking()
         duel = nil; wall = nil; picking = false; tool = .edit; allSeries = []
-        let gone = Set(items.map(\.url)); loader.forget(gone); thumbed = []; selected = []
-        markSteps = []; markRedo = []; canUndoMark = false; canRedoMark = false
+        loader.forget(Set(items.map(\.url))); selected = []
+        // The series are found anew among the photos that come now.
+        for i in items where i.seriesID != nil { i.seriesID = nil; i.seriesPlace = 0; i.seriesCount = 1; i.isBest = false }
+        markSteps = []; markRedo = []; canUndoMark = false; canRedoMark = false; trash = []; canPutBack = false
         currentID = nil; photo = nil; setQuietly(Adjustments())
     }
 
@@ -471,7 +484,7 @@ final class AppModel {
         guard !before.isEmpty else { return }
         markSteps.append(before)
         if markSteps.count > 500 { markSteps.removeFirst() }
-        markRedo = []; markedLast = true
+        markRedo = []; markedLast = true; canPutBack = false
         canUndoMark = true; canRedoMark = false
     }
     /// Returns the ratings as they were, for the photos that changed.
@@ -605,17 +618,19 @@ final class AppModel {
     func use(_ t: Tool) { picking = false; tool = t }
 
     /// Takes photos out of the filmstrip. Files and saved edits stay.
-    func removeSelected() {
-        let gone = selected
+    func removeSelected() { takeOut(selected) }
+    private func takeOut(_ gone: Set<URL>) {
         guard !gone.isEmpty else { return }
         flush()
-        let index = items.firstIndex { $0.id == currentID } ?? 0
+        let stays = currentID.map { !gone.contains($0) } ?? false
+        // The next one that stays, or else the last one before.
+        let at = items.firstIndex { $0.id == currentID } ?? 0, next = items[min(at, items.count)...].first { !gone.contains($0.id) && place($0) != nil }
         items.removeAll { gone.contains($0.id) }
         loader.forget(gone); thumbed.removeAll { gone.contains($0.id) }
-        selected = []
         if shown.isEmpty { filter = .all }
+        choice.remove(gone, current: stays ? currentID : nil)
         if items.isEmpty { currentID = nil; photo = nil; picking = false; setQuietly(Adjustments()) }
-        else { let next = items[min(index, items.count - 1)...].first { place($0) != nil } ?? shown.last ?? items[0]; show(next.url) }
+        else if !stays { show((next ?? shown.last ?? items[0]).url) }
         rememberSession()
         findSeries()
     }
@@ -625,7 +640,7 @@ final class AppModel {
         if !map.isEmpty { recent = recent.map { $0.following(map) } }
         guard items.contains(where: { map[$0.url] != nil }) else { return }
         flush()
-        let at = currentID, chosen = selected, keys = Dictionary(items.compactMap { i in map[i.url].flatMap { u in i.key.map { (u, $0) } } }) { a, _ in a }
+        let at = currentID, keys = Dictionary(items.compactMap { i in map[i.url].flatMap { u in i.key.map { (u, $0) } } }) { a, _ in a }
         let catalog = catalog; saving.async { catalog.remember(keys) }
         var gone = Set<URL>()
         items = items.map { i in
@@ -636,8 +651,9 @@ final class AppModel {
         }
         loader.forget(gone); thumbed.removeAll { gone.contains($0.id) }
         rememberSession(); findSeries()
+        var chosen = choice; chosen.follow(map)
         if let c = at, let u = map[c] { show(u) }
-        selected = Set(chosen.map { map[$0] ?? $0 })
+        choice = chosen
         // Those whose edits weren't found yet are looked up at their new place.
         learn(items.filter { $0.key == nil })
     }
@@ -679,12 +695,12 @@ final class AppModel {
     func show(_ url: URL) {
         guard let item = byURL[url] else { return }
         spreadNow()
-        if currentID == url && photo?.url == url { selected = [url]; isOpening = false; return }
+        if currentID == url && photo?.url == url { choice.opened(url); isOpening = false; return }
         learnTaste()
         flush()
         giveWay()
         currentID = url
-        selected = [url]
+        choice.opened(url)
         // While picking, the zoom stays, so that the eyes of one shot after the other can be compared.
         let close = picking && zoom != nil
         if !close { zoom = nil; pan = .zero }
@@ -735,11 +751,81 @@ final class AppModel {
 
     func click(_ item: PhotoItem, modifiers: NSEvent.ModifierFlags) {
         spreadNow()
-        if modifiers.contains(.command) {
-            if selected.contains(item.id) { if item.id != currentID { selected.remove(item.id) } } else { selected.insert(item.id) }
-        } else if modifiers.contains(.shift), let c = currentID, let a = places[c], let b = place(item) {
-            selected.formUnion(shown[min(a, b)...max(a, b)].map(\.id))
-        } else { show(item.url) }
+        if modifiers.contains(.command) { choice.toggle(item.id, current: currentID) }
+        else if modifiers.contains(.shift) { choice.extend(to: item.id, current: currentID, order: shown.map(\.id)) }
+        else { show(item.url) }
+    }
+    /// The checkbox in the corner of a picture. With Shift, everything from the last one on.
+    func tick(_ item: PhotoItem, range: Bool) { spreadNow(); choice.tick(item.id, range: range, current: currentID, order: shown.map(\.id)) }
+    /// Shift and an arrow key. Gives back the photo at the end of the range.
+    @discardableResult func stretch(_ d: Int) -> URL? { spreadNow(); let u = choice.stretch(d, current: currentID, order: shown.map(\.id)); if u != nil { stretched = u }; return u }
+    /// The end of the range, so that the filmstrip can follow.
+    private(set) var stretched: URL?
+    func deselect() { spreadNow(); choice.clear(currentID) }
+
+    // MARK: The Trash
+
+    private struct Trashed { let item: PhotoItem, place: Int, now: URL }
+    @ObservationIgnored private var trash: [[Trashed]] = []
+    @ObservationIgnored private var isTrashing = false
+    /// The last thing that was done is moving photos to the Trash, so that is what undo takes back.
+    private(set) var canPutBack = false
+
+    /// What the Delete key and the button mean: the chosen photos, or the open one.
+    func trashSelected() { askToTrash(items.filter { selected.contains($0.id) && (place($0) != nil || $0.id == currentID) }) }         // never one that the filter hides
+    func trashRejected() {
+        let list = items.filter(\.isRejected)
+        if list.isEmpty { say("No photo is rejected. While picking, X rejects one.") } else { askToTrash(list) }
+    }
+    /// For checks without anybody at the Mac: answers questions in advance, and no window appears.
+    static var answer: ((NSAlert) -> NSApplication.ModalResponse)?
+    func askToTrash(_ list: [PhotoItem]) {
+        guard !list.isEmpty, !isTrashing, duel == nil else { return }
+        guard exportProgress == nil, finishing == nil, matching == nil else { say("Photery is still working on photos. Try again when it has finished."); return }
+        let one = list.count == 1, a = NSAlert()
+        a.messageText = one ? "Move “\(list[0].url.lastPathComponent)” to the Trash?" : "Move \(list.count.formatted()) photos to the Trash?"
+        a.informativeText = "\(one ? "The file itself goes" : "The files themselves go") to the Trash. ⌘Z puts \(one ? "it" : "them") back right afterwards, and you can also get \(one ? "it" : "them") back from the Trash in Finder.\n\nTo keep \(one ? "the file" : "the files") and only tidy up here, click Remove from Filmstrip."
+        a.addButton(withTitle: "Move to Trash"); a.addButton(withTitle: "Remove from Filmstrip"); a.addButton(withTitle: "Cancel")
+        switch Self.answer?(a) ?? a.runModal() {
+        case .alertFirstButtonReturn: moveToTrash(list)
+        case .alertSecondButtonReturn: takeOut(Set(list.map(\.id)))
+        default: break
+        }
+    }
+    private func moveToTrash(_ list: [PhotoItem]) {
+        flush(); isTrashing = true
+        let files = list.map(\.url), wanted = Set(files), places = items.enumerated().filter { wanted.contains($1.url) }.map { ($1, $0) }
+        if files.count > 100 { say("Moving \(files.count.formatted()) photos to the Trash…") }
+        Task {
+            let r = await Task.detached(priority: .userInitiated) { Trash.move(files) }.value
+            isTrashing = false
+            let step = places.compactMap { i, p in r.moved[i.url].map { Trashed(item: i, place: p, now: $0) } }
+            takeOut(r.gone)
+            if !step.isEmpty { trash.append(step); canPutBack = true }
+            let n = r.gone.count - r.missing
+            if let f = r.failed.first { say("\(r.failed.count == 1 ? "“\(f.name)” couldn't" : "\(r.failed.count.formatted()) photos couldn't") be moved to the Trash: \(f.why)") }
+            else if n == 0 { say(r.missing == 1 ? "The file wasn't there any more." : "The files weren't there any more.") }
+            else { say("\(n == 1 ? "The photo is" : "\(n.formatted()) photos are") in the Trash." + (step.count == n ? " ⌘Z puts \(n == 1 ? "it" : "them") back." : "")) }
+        }
+    }
+    /// Takes the last move to the Trash back. Never writes over a file that is there by now.
+    private func putBack() {
+        guard let step = trash.last, !isTrashing else { return }
+        isTrashing = true
+        let files = step.map { ($0.now, $0.item.url) }
+        Task {
+            let (back, why) = await Task.detached(priority: .userInitiated) { Trash.putBack(files) }.value
+            isTrashing = false; trash.removeLast(); canPutBack = !trash.isEmpty
+            var new = items
+            for t in step where back.contains(t.item.url) && !new.contains(where: { $0.url == t.item.url }) { new.insert(t.item, at: min(t.place, new.count)) }
+            items = new; rememberSession(); findSeries()
+            if let f = step.first(where: { back.contains($0.item.url) }) {
+                if place(f.item) == nil { filter = .all }
+                home = false; show(f.item.url); if back.count > 1 { selected = back }
+            }
+            let left = step.count - back.count
+            say(left == 0 ? "\(back.count == 1 ? "The photo is" : "\(back.count.formatted()) photos are") back." : "\(left == 1 ? "One photo" : "\(left.formatted()) photos") couldn't be put back: \(why ?? "it isn't in the Trash any more")")
+        }
     }
 
     // MARK: Editing
@@ -759,7 +845,7 @@ final class AppModel {
             if undoStack.count > 200 { undoStack.removeFirst() }
         }
         lastChange = now
-        redoStack = []; markedLast = false
+        redoStack = []; markedLast = false; canPutBack = false
         canUndo = true; canRedo = false
         if showMaskArea, !painting, let id = selectedMask, let a = old.masks.first(where: { $0.id == id }), let b = adj.masks.first(where: { $0.id == id }), a.strokes == b.strokes, a.faces == b.faces, a.inverted == b.inverted, a.shape == b.shape { showMaskArea = false }
         afterChange(lookOnly: { var a = old; a.look = adj.look; a.retouch = adj.retouch; return a == adj }())
@@ -774,9 +860,9 @@ final class AppModel {
 
     /// Whether undo is about ratings: always while picking, and otherwise right after giving one.
     private var undoesMarks: Bool { picking || markedLast }
-    var undoReady: Bool { duel != nil ? !duelSteps.isEmpty : picking ? canUndoMark : canUndo || canUndoMark && markedLast }
+    var undoReady: Bool { canPutBack || (duel != nil ? !duelSteps.isEmpty : picking ? canUndoMark : canUndo || canUndoMark && markedLast) }
     var redoReady: Bool { duel != nil ? false : picking ? canRedoMark : canRedo || canRedoMark && markedLast }
-    func undo() { if duel != nil { undoDuel(); return }; if undoesMarks, !markSteps.isEmpty || picking { stepMarks(\.markSteps, \.markRedo); return }; forgetSpread(); if let s = undoStack.popLast() { redoStack.append(restore(s)); applyHistory(s) } }
+    func undo() { if canPutBack { putBack(); return }; if duel != nil { undoDuel(); return }; if undoesMarks, !markSteps.isEmpty || picking { stepMarks(\.markSteps, \.markRedo); return }; forgetSpread(); if let s = undoStack.popLast() { redoStack.append(restore(s)); applyHistory(s) } }
     func redo() { if duel != nil { return }; if undoesMarks, !markRedo.isEmpty || picking { stepMarks(\.markRedo, \.markSteps); return }; forgetSpread(); if let s = redoStack.popLast() { undoStack.append(restore(s)); applyHistory(s) } }
     /// Puts the other photos of a step back, and returns the step that leads here again.
     private func restore(_ s: Step) -> Step {
@@ -823,6 +909,8 @@ final class AppModel {
     /// Applies the copied look and sliders to every selected photo. Crops and text stay as they are.
     func pasteStyle() {
         guard let style = clipboard else { return }
+        // Ticked photos are meant, not the one that is only being looked at.
+        if choice.isMarked, !selected.contains(currentID ?? URL(fileURLWithPath: "/")) { spread(from: adj, toAll: true) { $0 = $0.copyingStyle(from: style) }; return }
         apply(style)
     }
     func apply(_ style: Adjustments) {
@@ -832,7 +920,7 @@ final class AppModel {
         spread(from: before) { $0 = $0.copyingStyle(from: style) }
     }
     /// Gives every selected photo this photo's look and sliders.
-    func syncSelection() { let style = adj; newUndoStep(); spread(from: adj) { $0 = $0.copyingStyle(from: style) } }
+    func syncSelection() { let style = adj; newUndoStep(); spread(from: adj, toAll: true) { $0 = $0.copyingStyle(from: style) } }
 
     /// Picks a look. With several photos selected, all of them get it.
     func chooseLook(_ look: LookSelection?) {
@@ -872,7 +960,7 @@ final class AppModel {
 
     /// Like `spread`, for sliders: waits until the slider rests, so the other photos are changed once.
     func spreadSoon(_ change: @escaping (inout Adjustments) -> Void) {
-        guard selected.count > 1 else { return }
+        guard spreads else { return }
         laterTask?.cancel()
         later = { [weak self] in guard let self else { return }; spread(from: undoStack.last?.adj ?? adj, change) }
         laterTask = Task {
@@ -893,8 +981,9 @@ final class AppModel {
     func forgetHistory() { undoStack = []; redoStack = []; canUndo = false; canRedo = false; lastChange = .distantPast }
     private func forgetSpread() { laterTask?.cancel(); laterTask = nil; later = nil }
 
-    /// Changes the other selected photos too, as part of the current undo step.
-    func spread(from before: Adjustments, _ change: @escaping (inout Adjustments) -> Void) {
+    /// Changes the other selected photos too, as part of the current undo step. `toAll`: asked for with a command of its own, so also if the open photo isn't one of them.
+    func spread(from before: Adjustments, toAll: Bool = false, _ change: @escaping (inout Adjustments) -> Void) {
+        guard toAll || spreads else { return }
         let others = items.filter { selected.contains($0.id) && $0.id != currentID }
         guard !others.isEmpty else { return }
         if undoStack.last?.adj != before { undoStack.append(Step(before)); canUndo = true }
@@ -1065,7 +1154,7 @@ final class AppModel {
             findingFaces = false
             guard self.photo === photo else { return }
             facesFound = n
-            guard n > 0 || selected.count > 1 else { say("No face found in this photo. You can paint over skin with the Smooth brush."); return }
+            guard n > 0 || spreads else { say("No face found in this photo. You can paint over skin with the Smooth brush."); return }
             set()
         }
     }
@@ -1224,35 +1313,41 @@ final class AppModel {
         }
     }
 
-    func refreshLookThumbs(delay: Double) {
-        thumbsTask?.cancel()
+    /// The photo or its edits changed: the small pictures of all looks are out of date.
+    func refreshLookThumbs(delay: Double) { lookWatch.outdate(); drawLookThumbs(delay: delay) }
+    /// Draws those that can be seen and aren't up to date.
+    private func drawLookThumbs(delay: Double) {
+        thumbsTask?.cancel(); thumbsTask = nil
         guard !picking, let photo else { return }
         thumbsTask = Task {
             try? await Task.sleep(for: .seconds(delay))
             guard !Task.isCancelled else { return }
             var base = adj
-            guard hasMasks(photo, base) else { thumbsTask = nil; return }
-            freshLooks = []
+            guard hasMasks(photo, base) else {
+                // They come once the masks are there. Until then, better none than those of the photo before.
+                if lookThumbsOf != photo.url { lookThumbs = [:] }
+                thumbsTask = nil; return
+            }
             base.texts = []; base.grain = 0; base.sharpenAmount = 0; base.noiseColor = 0; base.noiseLuminance = 0; base.retouch = Retouch()
-            // Only the looks that can be seen; the rest are drawn when they scroll into view.
-            while let id = visibleLooks.subtracting(freshLooks).min() {
-                freshLooks.insert(id)
-                if Task.isCancelled { return }
+            lookThumbsOf = photo.url
+            while let id = lookWatch.next {
                 var a = base
                 if let p = library.presets.first(where: { $0.look == id }) { a = base.copyingStyle(from: p.style); a.masks = []; a.retouch = Retouch(); a.grain = 0; a.sharpenAmount = 0; a.noiseLuminance = 0; a.noiseColor = 0 } else { a.look = LookSelection(id: id) }
                 let look = a
                 let cg = await Task.detached(priority: .utility) { Engine.shared.thumbnail(photo, look, longSide: 240, text: false) }.value
                 if Task.isCancelled { return }
-                lookThumbs[id] = cg
+                lookThumbs[id] = cg; lookWatch.drew(id)
             }
+            // The others still show the photo before this one, or an earlier edit. They are drawn when they come into view.
+            if lookThumbs.keys.contains(where: { !lookWatch.fresh.contains($0) }) { lookThumbs = lookThumbs.filter { lookWatch.fresh.contains($0.key) } }
             thumbsTask = nil
         }
     }
     func lookAppeared(_ id: String) {
-        visibleLooks.insert(id)
-        if !freshLooks.contains(id), thumbsTask == nil { let keep = freshLooks; refreshLookThumbs(delay: 0.02); freshLooks = keep }
+        lookWatch.appeared(id)
+        if !lookWatch.fresh.contains(id), thumbsTask == nil { drawLookThumbs(delay: 0.02) }
     }
-    func lookDisappeared(_ id: String) { visibleLooks.remove(id) }
+    func lookDisappeared(_ id: String) { lookWatch.disappeared(id) }
 
     // MARK: Looks
 

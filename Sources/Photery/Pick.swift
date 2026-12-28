@@ -39,7 +39,7 @@ extension AppModel {
 
     /// Gives stars (1...5), rejects (-1) or clears (0): the selected photos, or just the current one.
     func mark(_ m: Int, _ targets: [PhotoItem]? = nil) {
-        let list = targets ?? (selected.count > 1 ? items.filter { selected.contains($0.id) } : [current].compactMap { $0 })
+        let list = targets ?? (spreads ? items.filter { selected.contains($0.id) } : [current].compactMap { $0 })
         guard !list.isEmpty else { return }
         let next = neighbour(1), one = targets == nil && list.count == 1
         change(Dictionary(list.map { ($0.url, m) }) { a, _ in a })
@@ -54,7 +54,7 @@ extension AppModel {
     /// Rejecting twice takes the photo back.
     func reject() {
         guard let c = current else { return }
-        mark(c.isRejected && selected.count < 2 ? 0 : -1)
+        mark(c.isRejected && !spreads ? 0 : -1)
     }
 
     /// Keeps this photo, rejects the rest of its series, and goes on to the next one.
@@ -69,6 +69,7 @@ extension AppModel {
 
     func setFilter(_ f: ShowFilter) {
         filter = f
+        choice.keep(Set(shown.map(\.id)), current: currentID)
         guard let c = current, place(c) == nil else { return }
         if let n = neighbour(1) ?? neighbour(-1) { show(n.url) }
     }

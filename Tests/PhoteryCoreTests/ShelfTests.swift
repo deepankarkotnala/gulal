@@ -32,3 +32,25 @@ final class ShelfTests: XCTestCase {
         }
     }
 }
+
+/// The small pictures in the list of looks.
+final class PictureWatchTests: XCTestCase {
+    private func drawAll(_ w: inout PictureWatch) -> [String] { var out: [String] = []; while let n = w.next { out.append(n); w.drew(n) }; return out }
+
+    func testALookThatMovesToAnotherListIsDrawnAgain() {
+        // Searched for, and then the search is cleared: the new cell comes before the old one goes.
+        var w = PictureWatch(); w.appeared("royal"); XCTAssertEqual(drawAll(&w), ["royal"])
+        w.appeared("cloud"); w.appeared("royal"); w.disappeared("royal"); XCTAssertEqual(drawAll(&w), ["cloud"], "royal is still right")
+        w.outdate(); XCTAssertEqual(drawAll(&w), ["cloud", "royal"], "with another photo, both are drawn anew")
+    }
+    func testOnlyWhatIsOnScreenIsDrawn() {
+        var w = PictureWatch(); for i in ["b", "a", "c"] { w.appeared(i) }; w.disappeared("c")
+        XCTAssertEqual(drawAll(&w), ["a", "b"]); XCTAssertNil(w.next); XCTAssertEqual(w.fresh, ["a", "b"])
+        w.outdate(); w.disappeared("a"); XCTAssertEqual(drawAll(&w), ["b"]); XCTAssertEqual(w.fresh, ["b"])
+        w.appeared("a"); XCTAssertEqual(w.next, "a", "scrolled back into view")
+    }
+    func testALookThatIsListedTwice() {
+        var w = PictureWatch(); w.appeared("a"); w.appeared("a"); w.disappeared("a"); XCTAssertEqual(w.next, "a"); w.disappeared("a"); XCTAssertNil(w.next)
+        w.disappeared("a"); w.disappeared("never seen"); w.appeared("a"); XCTAssertEqual(w.next, "a", "leaving once too often does no harm")
+    }
+}

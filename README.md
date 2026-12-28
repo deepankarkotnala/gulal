@@ -31,6 +31,7 @@ No subscription, no account, no upload. Everything, including the automatic mask
 | **Home screen** | Every job is a tile: edit, sort a folder, pick the best shots, import a card, albums, Instagram, ID photos and more. Click it, or drop photos or a folder on it |
 | **From the card to the album** | Imports a memory card with a verified second copy, groups similar shots, suggests the best of each, and points out closed eyes and missed focus |
 | **Sort a folder** | Finds the blurred and shaken photos of a shoot and puts them, RAW files, pictures and videos into folders of their own. You see everything before it moves, and one click puts it all back |
+| **Select and delete** | Tick photos, or click one and Shift-click another for everything in between. **Delete** moves them to the Trash, and undo brings them back with their edits |
 | **Best faces** | One group photo in which everybody looks good. Each person is taken from the shot where their eyes are open, and put into the main photo at full resolution |
 | **RAW and everything else** | Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, DNG/ProRAW and every other RAW macOS knows, plus JPEG, HEIC, PNG, TIFF, WebP and AVIF |
 | **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |

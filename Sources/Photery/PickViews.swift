@@ -85,22 +85,27 @@ struct PhotoBar: View {
             Spacer(minLength: 8)
             if model.duel == nil {
                 if model.picking { if let c = model.current { pickTools(c) } }
-                else if n > 1 { Text("Looks and presets you click go on all \(n).").foregroundStyle(Theme.dim).lineLimit(1) }
+                else if model.spreads { Text("Looks and presets you click go on all \(n).").foregroundStyle(Theme.dim).lineLimit(1) }
+                else if n > 1 { Text("The photo you see isn't selected, so edits go on it alone.").foregroundStyle(Theme.dim).lineLimit(1) }
                 else if let c = model.current { StarsView(mark: c.mark, size: 12) { model.mark($0) } }
             }
             Spacer(minLength: 8)
             actions(n)
         }
         .font(.system(size: 11.5)).padding(.horizontal, 12).frame(height: model.picking ? 42 : 30)
-        .background(n > 1 && !model.picking ? Color(white: 0.21) : .clear)
+        .background(model.choice.isMarked && !model.picking ? Color(white: 0.21) : .clear)
     }
 
     @ViewBuilder private var status: some View {
         let total = model.items.count, n = model.selected.count
-        if n > 1 { Text("\(n) photos selected").fontWeight(.semibold).fixedSize() }
-        else if model.filter != .all {
+        if model.choice.isMarked {
+            Text("\(n.formatted()) selected").fontWeight(.semibold).monospacedDigit().fixedSize()
+            Button { model.trashSelected() } label: { HStack(spacing: 5) { Image(systemName: "trash").font(.system(size: 11)); Text("Delete…") } }.buttonStyle(SmallButton()).fixedSize().help("Moves the selected photos to the Trash. You are asked first, and ⌘Z puts them back (\(model.picking ? "⌘⌫" : "⌫"))")
+            Button("Deselect") { model.deselect() }.buttonStyle(.plain).foregroundStyle(Theme.text).underline().fixedSize().help("Esc")
+        } else if model.filter != .all {
             Text("\(model.shown.count) of \(total)").foregroundStyle(Theme.dim).fixedSize()
             Button("Show All") { model.setFilter(.all) }.buttonStyle(.plain).foregroundStyle(Theme.text).underline().fixedSize()
+            if model.filter == .rejected, !model.shown.isEmpty { Button { model.askToTrash(model.shown) } label: { HStack(spacing: 5) { Image(systemName: "trash").font(.system(size: 11)); Text("Delete All…") } }.buttonStyle(SmallButton()).fixedSize().help("Moves the rejected photos to the Trash. You are asked first, and ⌘Z puts them back") }
         } else { Text("\(total) photos").foregroundStyle(Theme.dim).fixedSize() }
         if model.isChecking { CheckProgress(model: model) } else if model.picking, model.canCheck {
             Button("Check Photos") { model.checkPhotos() }.buttonStyle(SmallButton()).fixedSize().help("Finds closed eyes, missed focus and similar shots. Works in the background")
@@ -136,7 +141,6 @@ struct PhotoBar: View {
             if n <= GroupShot.most { action("Best Faces…") { model.startBestFaces() }.help("For several shots of the same group: takes everybody from the one in which they look best (G)") }
             action("Match Light & Skin to This") { model.matchSelection() }.disabled(model.matching != nil).help("Gives the selected photos this photo's edits, then evens out brightness and skin colour photo by photo")
             action("Copy Edits to All \(n)") { model.syncSelection() }.help("Gives the selected photos exactly this photo's edits")
-            action("Select Only This") { model.selected = Set([model.currentID].compactMap { $0 }) }
         } else {
             action("Select All") { model.selectAll() }.help("Select every photo shown (⌘A), then click a look to put it on all of them. Rejected photos are left out")
         }
@@ -168,7 +172,7 @@ final class ActionItem: NSMenuItem {
 struct PickKeys: View {
     @Bindable var model: AppModel
     private let keys = [("← →", "Previous, next photo"), ("↑ ↓", "Previous, next series"), ("1 – 5", "Stars; 0 takes them away"), ("X", "Reject; again to take back"), ("K", "Keep this, reject the similar ones"),
-                        ("C", "Compare two at a time"), ("G", "Best faces of a group"), ("Z", "Zoom to the face and back"), ("⌘Z", "Take back a rating"), ("E", "Edit this photo")]
+                        ("C", "Compare two at a time"), ("G", "Best faces of a group"), ("Z", "Zoom to the face and back"), ("⌘Z", "Take back a rating"), ("⌘⌫", "Move to the Trash"), ("E", "Edit this photo")]
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(keys, id: \.0) { k in HStack(spacing: 12) { Text(k.0).fontWeight(.semibold).frame(width: 44, alignment: .leading); Text(k.1).foregroundStyle(Theme.dim) } }
@@ -188,9 +192,12 @@ struct Filmstrip: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 6) {
                     ForEach(model.shown) { item in
-                        FilmCell(item: item, current: item.id == model.currentID, selected: model.selected.contains(item.id))
-                            .onTapGesture { model.click(item, modifiers: NSEvent.modifierFlags) }
+                        // A button, because a click on one also counts while Photery isn't the front window.
+                        Button { model.takeKeys(); model.arrows = .photos; model.click(item, modifiers: Self.keys) } label: { FilmCell(item: item, current: item.id == model.currentID, selected: model.choice.marks(item.id), lit: model.arrows != .looks) }
+                            .buttonStyle(StillButton()).focusEffectDisabled()
+                            .overlay(alignment: .topLeading) { TickBox(on: model.choice.marks(item.id), name: item.url.lastPathComponent) { model.takeKeys(); model.arrows = .photos; model.tick(item, range: Self.keys.contains(.shift)) } }
                             .onAppear { model.cellAppeared(item) }
+                            .onChange(of: ObjectIdentifier(item)) { model.cellAppeared(item) }
                             .onDisappear { model.cellDisappeared(item) }
                             .contextMenu {
                                 Menu("Rating") {
@@ -202,6 +209,7 @@ struct Filmstrip: View {
                                 if item.id == model.currentID { Button("New Black-and-White Version") { model.addVersion(.mono) } }
                                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
                                 Button("Remove from Filmstrip") { if !model.selected.contains(item.id) { model.selected = [item.id] }; model.removeSelected() }
+                                Button("Move to Trash…") { model.askToTrash(targets(item)) }
                             }
                     }
                 }.padding(.horizontal, 12).padding(.bottom, 8)
@@ -209,15 +217,22 @@ struct Filmstrip: View {
             .frame(height: 84)
             .onChange(of: model.currentID) { _, id in if let id { proxy.scrollTo(id, anchor: .center) } }
             .onChange(of: model.filter) { if let id = model.currentID { proxy.scrollTo(id, anchor: .center) } }
+            .onChange(of: model.stretched) { _, id in if let id { proxy.scrollTo(id) } }
             .overlay { if model.shown.isEmpty { Text("No photo matches “\(model.filter.title)”.").font(.system(size: 12)).foregroundStyle(Theme.dim) } }
         }
+        // From here on, the arrow keys go through the photos.
+        .contentShape(Rectangle()).simultaneousGesture(TapGesture().onEnded { model.takeKeys(); model.arrows = .photos })
     }
+    /// The keys that were held during the click itself.
+    private static var keys: NSEvent.ModifierFlags { if let e = NSApp.currentEvent, [.leftMouseUp, .leftMouseDown].contains(e.type) { e.modifierFlags } else { NSEvent.modifierFlags } }
     private func targets(_ i: PhotoItem) -> [PhotoItem] { model.selected.contains(i.id) && model.selected.count > 1 ? model.items.filter { model.selected.contains($0.id) } : [i] }
 }
 
 struct FilmCell: View {
     let item: PhotoItem
     let current: Bool, selected: Bool
+    /// The arrow keys go through the photos, not through the looks.
+    var lit = true
     var body: some View {
         VStack(spacing: 3) {
             ZStack {
@@ -226,7 +241,7 @@ struct FilmCell: View {
                 marks
             }
             .frame(width: 84, height: 66).clipShape(RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(current ? Theme.accent : .white, lineWidth: current ? 2.5 : (selected ? 1.5 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(current && lit ? Theme.accent : .white, lineWidth: current ? 2.5 : (selected ? 2 : 0)))
             .opacity(current || selected ? 1 : 0.8)
             // Similar shots share a line; it goes on under the gap to the next one.
             ZStack(alignment: .leading) {
@@ -272,6 +287,26 @@ struct FilmCell: View {
         if item.isEdited { t.append("Edited") }
         if item.versions > 1 { t.append("\(item.versions) versions") }
         return t.joined(separator: ", ")
+    }
+}
+
+/// Doesn't change while it is pressed.
+struct StillButton: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label } }
+
+/// The checkbox in the corner of a picture.
+struct TickBox: View {
+    let on: Bool, name: String, action: () -> Void
+    @State private var over = false
+    var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: 4).fill(on ? Theme.accent : .black.opacity(over ? 0.6 : 0.35))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.white.opacity(on || over ? 1 : 0.75), lineWidth: 1.2) }
+                .overlay { if on || over { Image(systemName: "checkmark").font(.system(size: 8.5, weight: .black)).foregroundStyle(.white.opacity(on ? 1 : 0.55)) } }
+                .frame(width: 16, height: 16).shadow(color: .black.opacity(0.45), radius: 1.5)
+                .padding(.leading, 4).padding(.top, 4).padding(.trailing, 8).padding(.bottom, 8).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().onHover { over = $0 }
+        .help("Select. With ⇧, everything from the last one on").accessibilityLabel("Select \(name)").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

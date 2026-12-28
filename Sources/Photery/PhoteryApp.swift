@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case 126: m.goToSeries(-1); return nil
                 case 125: m.goToSeries(1); return nil
                 case 51: m.reject(); return nil
-                case 53: m.setZoom(nil); return nil
+                case 53: if m.zoom == nil, m.choice.isMarked { m.deselect() } else { m.setZoom(nil) }; return nil
                 default: if key == "z" { m.zoomToFace(); return nil }
                 }
             }
@@ -149,17 +149,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             default:
                 guard down else { return e }
                 switch e.keyCode {
-                case 123: m.step(-1, repeated: e.isARepeat)
-                case 124: m.step(1, repeated: e.isARepeat)
-                case 125, 126: let d = e.keyCode == 125 ? 1 : -1; if m.recipe != nil { m.stepFilm(d) } else { m.stepLook(d) }
+                case 123, 124, 125, 126:
+                    // They go through what was clicked last, the photos or the looks.
+                    let sideways = e.keyCode < 125, d = e.keyCode == 124 || e.keyCode == 125 ? 1 : -1
+                    if sideways, e.modifierFlags.contains(.shift) { m.stretch(d) }
+                    else if m.recipe != nil { if sideways { m.step(d, repeated: e.isARepeat) } else { m.stepFilm(d) } }
+                    else if m.picking || m.arrows == .photos || sideways && m.arrows == .both { m.step(d, repeated: e.isARepeat) }
+                    else { m.stepLook(d) }
                 case 53 where m.pickingFocus: m.pickingFocus = false
                 case 53 where m.pickingWhite: m.pickingWhite = false
                 case 53 where m.recipe != nil: m.closeRecipe(saving: false)
                 case 53 where m.splitAt != nil: m.splitAt = nil
                 case 53 where m.tool != .edit: m.tool = .edit
+                case 53 where m.choice.isMarked: m.deselect()
                 case 51 where m.tool == .masks && m.selectedMask != nil: m.removeMask(m.selectedMask!)
                 case 51 where m.tool == .text && m.selectedText != nil:
                     m.newUndoStep(); m.adj.texts.removeAll { $0.id == m.selectedText }; m.selectedText = nil
+                case 51, 117: if !m.items.isEmpty { DispatchQueue.main.async { m.trashSelected() } }
                 default: return e
                 }
             }
@@ -172,7 +178,7 @@ struct MenuCommands: Commands {
     @Bindable var model: AppModel
     private var typing: Bool { NSApp.keyWindow?.firstResponder is NSText }
     /// While another window lies over the photo, undo must not change the photo behind it.
-    private var covered: Bool { model.home || NSApp.keyWindow?.sheetParent != nil || NSApp.mainWindow?.attachedSheet != nil }
+    private var covered: Bool { model.home && !model.canPutBack || NSApp.keyWindow?.sheetParent != nil || NSApp.mainWindow?.attachedSheet != nil }
     /// Nothing to work on that one could see.
     private var off: Bool { !model.hasPhoto || model.home }
     var body: some Commands {
@@ -195,7 +201,9 @@ struct MenuCommands: Commands {
             Button("Album Pages…") { model.startAlbum() }.keyboardShortcut("a", modifiers: [.command, .option]).disabled(off)
             Button("ID and Passport Photos…") { model.showID = true }.disabled(off)
             Divider()
-            Button("Remove from Filmstrip") { model.removeSelected() }.keyboardShortcut(.delete).disabled(model.items.isEmpty || model.home)
+            Button("Remove from Filmstrip") { if !typing, !covered { model.removeSelected() } }.keyboardShortcut(.delete, modifiers: [.command, .option]).disabled(model.items.isEmpty || model.home)
+            // In a text field, ⌘⌫ belongs to the typing.
+            Button("Move to Trash…") { if typing { NSApp.sendAction(#selector(NSResponder.deleteToBeginningOfLine(_:)), to: nil, from: nil) } else if !covered { model.trashSelected() } }.keyboardShortcut(.delete).disabled(model.items.isEmpty || model.home)
         }
         CommandGroup(replacing: .printItem) { Button("Print…") { model.showPrint = true }.keyboardShortcut("p").disabled(off) }
         CommandGroup(replacing: .undoRedo) {
@@ -232,6 +240,7 @@ struct MenuCommands: Commands {
                 Button("No Rating  (0)") { model.mark(0) }
                 Button("Reject  (X)") { model.reject() }
                 Button("Keep This, Reject the Similar Ones  (K)") { model.keepOnlyThis() }
+                Button("Move Rejected Photos to the Trash…") { model.trashRejected() }
             }.disabled(model.home)
             Divider()
             Toggle("Go to the Next Photo After Rating", isOn: $model.movesOn)
@@ -293,7 +302,7 @@ struct RootView: View {
             topBar
             HStack(spacing: 0) {
                 if !model.picking {
-                    LooksPanel(model: model).frame(width: 236)
+                    LooksPanel(model: model).frame(width: 236).simultaneousGesture(TapGesture().onEnded { model.arrows = .looks })
                     Theme.line.frame(width: 1)
                 }
                 stage
@@ -340,7 +349,7 @@ struct RootView: View {
                         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(width: 18, height: 26).background(Theme.raised, in: RoundedRectangle(cornerRadius: 6)).fixedSize().help("More ways to print").accessibilityLabel("More ways to print")
                 }.padding(.leading, 6)
                 HStack(spacing: 1) {
-                    Button(model.selected.count > 1 ? "Export \(model.selected.count)…" : "Export…") { model.showExport = true }.buttonStyle(SmallButton(prominent: true))
+                    Button(model.choice.isMarked ? "Export \(model.selected.count)…" : "Export…") { model.showExport = true }.buttonStyle(SmallButton(prominent: true))
                     Menu {
                         Button("Instagram…") { model.startInstagram() }
                         Button("Gallery for the Couple…") { model.startGallery() }
@@ -454,6 +463,10 @@ enum Automation {
         let env = ProcessInfo.processInfo.environment
         guard let script = env["PHOTERY_SCRIPT"] else { return }
         // Behind every other window, so that a check doesn't disturb anybody at the Mac.
+        // macOS drops the first click on a window in the background, so there it wouldn't come through.
+        if env["PHOTERY_BEHIND"] != nil, let m = class_getInstanceMethod(NSView.self, #selector(NSView.acceptsFirstMouse(for:))) {
+            let yes: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }; method_setImplementation(m, imp_implementationWithBlock(yes))
+        }
         if env["PHOTERY_BEHIND"] != nil { for w in NSApp.windows { w.level = .init(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1); w.orderBack(nil) } }
         Task { @MainActor in
             for step in script.split(separator: ";") {
@@ -721,12 +734,25 @@ enum Automation {
                 case "drag", "click", "double":       // window points, top-left origin
                     let n = arg.split(separator: ",").compactMap { Double($0) }
                     await mouse(CGPoint(x: n[0], y: n[1]), n.count > 2 ? CGPoint(x: n[2], y: n[3]) : nil, clicks: p[0] == "double" ? 2 : 1)
+                case "shift-click", "cmd-click": let n = arg.split(separator: ",").compactMap { Double($0) }; await mouse(CGPoint(x: n[0], y: n[1]), nil, clicks: 1, holding: p[0] == "cmd-click" ? .command : .shift)
+                case "choice": print("CHOICE", m.selected.map { $0.deletingPathExtension().lastPathComponent }.sorted().joined(separator: " "), m.choice.isMarked ? "| marked" : "| not marked", m.choice.ticked ? "ticked" : "", "| open", m.current?.url.deletingPathExtension().lastPathComponent ?? "-", "of", m.items.count, "| look", m.adj.look?.id ?? "-", "| arrows", m.arrows, "| undo", m.undoReady, m.canPutBack ? "puts back" : "", "|", m.message ?? "-"); fflush(stdout)
+                case "strip": print("STRIP", m.items.map { $0.url.deletingPathExtension().lastPathComponent + ($0.isEdited ? "*" : "") + ($0.mark != 0 ? "\($0.mark)" : "") }.joined(separator: " ")); fflush(stdout)
+                case "deselect": m.deselect()
+                case "trash": m.trashSelected()
+                case "will-answer":          // the next questions get this button, counted from the first, without a window; a second word is a file for its picture
+                    let q = arg.split(separator: " ", maxSplits: 1).map(String.init), n = Int(q[0]) ?? 1
+                    AppModel.answer = { a in
+                        print("QUESTION", a.messageText, "|", a.informativeText.replacingOccurrences(of: "\n", with: " "), "|", a.buttons.map(\.title)); fflush(stdout)
+                        if q.count > 1 { a.layout(); if let v = a.window.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: q[1])) } }
+                        return .init(rawValue: 999 + n)
+                    }
                 case "key":
                     guard let main = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { break }
                     let w = main.attachedSheet ?? main
                     for t in [NSEvent.EventType.keyDown, .keyUp] {
-                        let codes: [String: UInt16] = ["left": 123, "right": 124, "down": 125, "up": 126, "esc": 53, "return": 36, "space": 49]
-                        if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                        let codes: [String: UInt16] = ["left": 123, "right": 124, "down": 125, "up": 126, "esc": 53, "return": 36, "space": 49, "delete": 51]
+                        let held: NSEvent.ModifierFlags = arg.hasPrefix("shift-") ? .shift : [], arg = arg.replacingOccurrences(of: "shift-", with: "")
+                        if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: held, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
                                                     characters: codes[arg] == nil ? arg : "", charactersIgnoringModifiers: codes[arg] == nil ? arg : "", isARepeat: false, keyCode: codes[arg] ?? 0) { if w === main || m.sortJob?.large != nil && arg != "esc" { NSApp.postEvent(e, atStart: false) } else if t != .keyDown || !w.performKeyEquivalent(with: e) { w.sendEvent(e) } }
                         try? await Task.sleep(for: .milliseconds(60))
                     }
@@ -842,12 +868,12 @@ enum Automation {
     @MainActor private static var direct = false, midDrag: String?
     /// The little window that hangs on a button.
     @MainActor private static var popover: NSWindow? { NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") } }
-    @MainActor private static func mouse(_ a: CGPoint, _ b: CGPoint?, clicks: Int, in other: NSWindow? = nil) async {
+    @MainActor private static func mouse(_ a: CGPoint, _ b: CGPoint?, clicks: Int, in other: NSWindow? = nil, holding flags: NSEvent.ModifierFlags = []) async {
         guard let main = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { return }
         let w = other ?? main.attachedSheet ?? main, h = w.frame.height
         func send(_ t: NSEvent.EventType, _ q: CGPoint, _ n: Int) async {
             serial += t == .leftMouseDown ? 1 : 0
-            if let e = NSEvent.mouseEvent(with: t, location: CGPoint(x: q.x, y: h - q.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+            if let e = NSEvent.mouseEvent(with: t, location: CGPoint(x: q.x, y: h - q.y), modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
                                           eventNumber: serial, clickCount: n, pressure: t == .leftMouseUp ? 0 : 1) {
                 if direct { w.sendEvent(e) } else { NSApp.postEvent(e, atStart: false) }
             }

@@ -4,7 +4,7 @@ import PhoteryCore
 extension AppModel {
     /// Shows this photo, and the other selected ones, as if taken through a wider aperture. Nil: as they were taken.
     func setAperture(_ n: Double?) {
-        guard let photo, adj.lens?.aperture != n || selected.count > 1 else { return }
+        guard let photo, adj.lens?.aperture != n || spreads else { return }
         let before = adj
         newUndoStep()
         if let n { if adj.lens == nil { adj.lens = Lens(aperture: n) } else { adj.lens?.aperture = n } } else { adj.lens = nil; pickingFocus = false }

@@ -66,11 +66,11 @@ A face with **!** belongs to somebody who sat or stood quite differently there, 
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| ← → | Previous, next photo | ⌘Z, ⇧⌘Z | Undo, redo |
+| ← → | Previous, next photo (with Shift: select on the way) | ⌘Z, ⇧⌘Z | Undo, redo |
 | P | Pick the best shots | 1 to 5, 0 | Stars, no stars |
 | ↑ ↓ | Previous, next look (while picking: series) | X | Reject, or take back |
 | C | Compare two at a time | K | Keep this, reject the rest of the series |
-| G | Best faces of a group photo | | |
+| G | Best faces of a group photo | ⌫ (while picking: ⌘⌫) | Move the selected photos to the Trash |
 | Hold `\` | Show the original | ⇧⌘C, ⇧⌘V | Copy edits, paste to selected photos |
 | Z or double-click | Fit / 100% (while picking: the face) | ⌘U | Auto light |
 | E, M, H, B, R, T | Edit, masks, heal, retouch, crop, text | ⌘E | Export |
@@ -88,7 +88,17 @@ A face with **!** belongs to somebody who sat or stood quite differently there, 
 | ⌥⌘S | Sort a folder | ⇧⌘H | Home screen |
 | Hold Space | Move the photo while painting | ⇧⌘S | Copy this photo's edits to the selection |
 
-Double-click a slider's name to reset it. Hold Shift while dragging for fine control. ⌘-click or Shift-click photos in the filmstrip to select several.
+**The arrow keys follow your last click.** Click in the filmstrip, and all four go through the photos. Click in the list of looks, and they go through the looks. After a click on the large photo, ← and → change the photo, ↑ and ↓ the look.
+
+Double-click a slider's name to reset it. Hold Shift while dragging for fine control.
+
+## Selecting and deleting
+
+- **Checkboxes:** every picture in the filmstrip has one in its corner. What you tick stays ticked while you look at other photos. Only ticked photos count, not the one that happens to be open.
+- **Everything in between:** click a photo, hold Shift and click another. This works with the checkboxes, too. Shift with ← or → makes the selection longer or shorter, ⌘-click adds single photos, ⌘A takes all that are shown. A click on another photo ends such a selection.
+- **Delete…** above the filmstrip, or **⌫**, moves the files to the Trash after a question. **⌘Z** puts them back right afterwards, with their edits and stars; later you can get them from the Trash in Finder. If you only want to tidy up the filmstrip, choose **Remove from Filmstrip** there: the files stay where they are.
+- **After picking:** choose **Show › Rejected** and click **Delete All…**, or use **Pick › Move Rejected Photos to the Trash…**.
+- While several photos are selected and the open one is among them, a look goes on all of them. If it isn't one of them, edits stay on it alone.
 
 ## Lightroom presets: how close they get
 
@@ -122,7 +132,7 @@ It also learns: a look you leave on a photo counts for photos like it, so your t
 
 ## Trying looks quickly
 
-Click a look, then press **↓** and **↑**. The photo changes at every step, the list scrolls along, and ⌘Z takes back the whole tour at once. With several photos selected, all of them follow.
+Click a look, then press the arrow keys. The photo changes at every step, the list scrolls along, and ⌘Z takes back the whole tour at once. With several photos selected, all of them follow.
 
 - **↓** goes through the twelve best of the tab, then through the groups that are open. Or type something into the search field and press **↓** to go through what was found.
 - Some looks bring grain, clarity or sharpness along. When you move on, these go with them, and your own values come back.

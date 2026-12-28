@@ -236,13 +236,13 @@ struct LookTile: View {
         Button {
             guard !dragger.justDragged else { return }
             if let p = entry.preset { model.apply(p.style); return }
-            guard !on || model.selected.count > 1 else { return }
+            guard !on || model.spreads else { return }
             model.lookCursor = section.key(entry)
             model.chooseLook(entry.selection)
             model.tellAboutKeys()
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                LookPicture(model: model, id: entry.id).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.accent, lineWidth: on ? 2 : 0))
+                LookPicture(model: model, id: entry.id).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(model.arrows == .photos ? Color(white: 0.75) : Theme.accent, lineWidth: on ? 2 : 0))
                 Text(entry.name).font(.system(size: 11, weight: on ? .semibold : .regular)).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(on ? Theme.text : Color(white: 0.75))
             }.contentShape(Rectangle())

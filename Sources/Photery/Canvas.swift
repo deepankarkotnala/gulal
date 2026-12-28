@@ -22,6 +22,7 @@ final class PhotoView: MTKView {
         colorPixelFormat = .rgba16Float
         colorspace = CGColorSpace(name: CGColorSpace.displayP3)
         model.redrawCanvas = { [weak self] in self?.needsDisplay = true }
+        model.takeKeys = { [weak self] in if let w = self?.window, w.firstResponder is NSText { w.makeFirstResponder(self) } }
         setAccessibilityLabel("Photo")
     }
     required init(coder: NSCoder) { fatalError() }
@@ -116,7 +117,7 @@ final class PhotoView: MTKView {
         model.pan = CGSize(width: min(max(p.width, -mx), mx), height: min(max(p.height, -my), my))
     }
     override func mouseDown(with e: NSEvent) {
-        window?.makeFirstResponder(self)
+        window?.makeFirstResponder(self); model.arrows = .both
         let p = point(e)
         if model.pickingWhite {
             let r = model.imageRect

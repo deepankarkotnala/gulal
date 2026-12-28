@@ -120,7 +120,7 @@ extension AppModel {
     func startInstagram() {
         guard photo != nil, post == nil else { return }
         flush()
-        let list = selected.count > 1 ? items.filter { selected.contains($0.id) } : [current].compactMap { $0 }
+        let list = choice.isMarked ? items.filter { selected.contains($0.id) } : [current].compactMap { $0 }
         guard list.count <= 60 else { say("Choose up to \(Slides.most) photos: more don't fit into one post."); return }
         post = InstagramPost(self, list)
     }

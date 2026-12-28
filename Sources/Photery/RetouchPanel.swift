@@ -8,7 +8,7 @@ struct RetouchPanel: View {
     private func skin(_ p: WritableKeyPath<Retouch, Double>) -> Binding<Double> { Binding(get: { r[keyPath: p] }, set: { model.setSkin(p, $0) }) }
     private func face(_ p: WritableKeyPath<Retouch, Double>) -> Binding<Double> { Binding(get: { r[keyPath: p] }, set: { model.setFaces(p, $0) }) }
     private var facesNote: String {
-        let others = model.selected.count - 1, also = others > 0 ? " Also changes the \(others == 1 ? "other selected photo" : "\(others) other selected photos")." : ""
+        let others = model.spreads ? model.selected.count - 1 : 0, also = others > 0 ? " Also changes the \(others == 1 ? "other selected photo" : "\(others) other selected photos")." : ""
         if r.faces, let n = model.facesFound { return (n == 0 ? "No face found in this photo." : n == 1 ? "1 face found." : "\(n) faces found.") + also }
         return "Finds each face by itself. Eyes, brows, lips, hair, beards and jewellery stay as they are." + also
     }

@@ -16,7 +16,7 @@ extension Storage {
 extension AppModel {
     /// Puts another sky on this photo, and on the other selected ones. Nil brings the old one back.
     func chooseSky(_ id: String?) {
-        guard let photo, adj.sky?.id != id || selected.count > 1 else { return }
+        guard let photo, adj.sky?.id != id || spreads else { return }
         let before = adj
         newUndoStep()
         if let id { if adj.sky == nil { adj.sky = Sky(id: id) } else { adj.sky?.id = id } } else { adj.sky = nil }
@@ -28,7 +28,7 @@ extension AppModel {
             let found = await Task.detached(priority: .userInitiated) { photo.hasSky() }.value
             findingSky = false
             guard self.photo === photo, !found, adj.sky != nil else { return }
-            say(selected.count > 1 ? "Photery finds no sky in this photo. The other selected photos are changed where there is one." : "Photery finds no sky in this photo.")
+            say(spreads ? "Photery finds no sky in this photo. The other selected photos are changed where there is one." : "Photery finds no sky in this photo.")
         }
     }
     func addSkies() {

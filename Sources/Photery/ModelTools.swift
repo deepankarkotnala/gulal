@@ -108,7 +108,7 @@ extension AppModel {
         guard first, facesFound == nil else { return }
         Task {
             let n = await Task.detached(priority: .userInitiated) { photo.scene()?.faces.count ?? 0 }.value
-            if self.photo === photo, n == 0, selected.count < 2 { say("No face found in this photo.") }
+            if self.photo === photo, n == 0, !spreads { say("No face found in this photo.") }
         }
     }
 
@@ -206,7 +206,7 @@ extension AppModel {
     func tellAboutKeys() {
         guard !UserDefaults.standard.bool(forKey: "knowsLookKeys") else { return }
         UserDefaults.standard.set(true, forKey: "knowsLookKeys")
-        say("↑ and ↓ go through the looks, one after the other. Hold \\ to see the original.")
+        say("The arrow keys go through the looks now. Click a photo below, and they go through your photos. Hold \\ to see the original.")
     }
 
     // MARK: Fujifilm recipes

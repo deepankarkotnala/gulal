@@ -43,7 +43,7 @@ struct LooksPanel: View {
                 if model.lookSearch.isEmpty { LookTabs(model: model, dragger: dragger).padding(.horizontal, 12).padding(.bottom, 8) }
                 let none = model.adj.look == nil
                 HStack(spacing: 6) {
-                    Button { if !none || model.selected.count > 1 { model.chooseLook(nil) } } label: {
+                    Button { if !none || model.spreads { model.chooseLook(nil) } } label: {
                         HStack { Text("No look"); Spacer(minLength: 0); if none { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
                             .font(.system(size: 12, weight: none ? .semibold : .regular)).padding(.horizontal, 9).frame(height: 27)
                             .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
