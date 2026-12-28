@@ -20,7 +20,7 @@
     "modelParameters" : [
 
     ],
-    "author" : "Depth Anything V2 (Lihe Yang et al.), converted for Gulal",
+    "author" : "Depth Anything V2 (Lihe Yang et al.), converted for Photery",
     "specificationVersion" : 8,
     "storagePrecision" : "Float16",
     "license" : "Apache-2.0",

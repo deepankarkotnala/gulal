@@ -18,7 +18,7 @@ app="${PHOTERY_APP:-Photery.app}"        # PHOTERY_APP builds a copy somewhere e
 mkdir -p "$(dirname "$app")"
 full="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
 if pgrep -xf "$full/Contents/MacOS/Photery" >/dev/null; then echo "Photery is open. Quit it (⌘Q), then run this again."; exit 1; fi
-rm -rf "$app"
+rm -rf "$app/Contents"                   # the folder itself stays, so that icons in the Dock and aliases still lead to it
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/Photery "$app/Contents/MacOS/Photery"
 cp Resources/AppIcon.icns "$app/Contents/Resources/"

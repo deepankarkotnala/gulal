@@ -33,7 +33,7 @@ No subscription, no account, no upload. Everything, including the automatic mask
 | **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |
 | **Lens blur** | Makes a photo look as if it was taken at ƒ/1.4 or ƒ/1.2: the blur grows with distance, and lights become discs |
 | **New sky** | Puts a blue, golden or pink sky, or one from your own photos, in place of a white one |
-| **148 looks** | Wedding, portrait, cinematic, street, film, black & white and more. See six side by side, star your favourites, or copy a Fujifilm recipe from the web |
+| **148 looks** | For people, places, film and black & white, with the twelve best of each in front. See six side by side, star your favourites, hide the rest, or copy a Fujifilm recipe from the web |
 | **Your Lightroom presets** | Imports `.xmp`, `.lrtemplate`, mobile `.dng` and `.zip` packs. Also `.cube` and `.3dl` LUTs |
 | **Match a photo** | Pick any picture whose colours you like, and Photery builds a look from it |
 | **Automatic masks** | Sky, faces, skin, people and background in one click, plus gradients, circles and a brush |

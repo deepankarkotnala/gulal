@@ -118,8 +118,6 @@ extension BuiltInLook {
         grey("redfilter", "Red Filter", "Black skies, glowing skin", [0.006, 0.084, 0.332, 0.682, 0.900, 0.995], [0.86, 0.20, -0.06]),
     ]
 
-    /// Groups that are unfolded until the user folds them.
-    public static let openGroups: Set<String> = [PhotographerStyles.people, "Wedding", "Portrait", "Camera film", "Film codes"]
     /// Groups in the order the app shows them.
     public static let groups = [PhotographerStyles.people, PhotographerStyles.places, "Camera film", "Film codes", "Wedding", "Portrait", "Bright & airy", "Moody", "Cinematic", "Travel", "Street & night", "Film", "Vintage", "Black & white"]
 }

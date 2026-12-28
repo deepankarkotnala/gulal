@@ -18,7 +18,7 @@ extension AppModel {
         let all = wallGroups
         if let s = all.first(where: { s in s.entries.contains { s.key($0) == lookCursor && isOn($0.selection) } }) ?? all.first(where: { $0.entries.contains { isOn($0.selection) } }), let i = s.entries.filter({ $0.preset == nil }).firstIndex(where: { isOn($0.selection) }) {
             wall = LookWall(group: s.title, page: i / Self.onWall)
-        } else if let s = all.first { wall = LookWall(group: s.title) }
+        } else if let s = all.first { wall = LookWall(group: s.title) } else { flash("There are no looks here to show side by side") }
     }
     /// The next six, or the previous ones. After the last of a group comes the next group.
     func turnWall(_ d: Int) {

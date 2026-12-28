@@ -56,38 +56,47 @@ Photery was measured against 57 pictures that Lightroom itself had rendered with
 - Some presets use an Adobe profile such as "Vintage 08". Only Lightroom has those, so an `.xmp` that uses one is missing that part. A `.dng` that uses one still matches.
 - Masks inside a preset (edits to only the sky or a face) and lens blur aren't applied. **About This Preset…** in the right-click menu says so when it applies.
 
+## Finding a look
+
+There is a tab for each kind of photo: **People**, **Places**, **Film** and **B&W**. Each starts with twelve looks that are good and clearly different from one another. The others are below them in groups; click a title to open one.
+
+- **★** holds your favourites. **Mine** holds your own presets, recipes and imported LUTs, and appears as soon as there is one.
+- The search goes through all tabs at once.
+- **Hide This Look** in the right-click menu takes a look off the list. The **+** menu brings back all hidden ones.
+- The **+** menu also imports presets and LUTs, builds a look from another photo, and opens a Fujifilm recipe.
+
 ## Trying looks quickly
 
 Click a look, then press **↓** and **↑**. The photo changes at every step, the list scrolls along, and ⌘Z takes back the whole tour at once. With several photos selected, all of them follow.
 
-- Only open groups are visited. Fold the others, or type something into the search field and press **↓** to go through what was found.
+- **↓** goes through the twelve best of the tab, then through the groups that are open. Or type something into the search field and press **↓** to go through what was found.
 - Some looks bring grain, clarity or sharpness along. When you move on, these go with them, and your own values come back.
-- **Six side by side:** press **L**, or click the six squares above the list. Each picture is your photo with another look. Click one or press its number; **←** and **→** show the next six, **esc** closes.
+- **Six side by side:** press **L**, or click the six squares above the list. Each picture is your photo with another look, starting with the best of the tab. Click one or press its number; the arrow keys show the next and the previous six, **esc** closes.
 - In the recipe editor, scroll over **Film**, press **↓** and **↑**, or open the list and move through it: the photo shows each film before you choose.
 
 ## Favourites, and your own order
 
-- Point at a look and click its star, or press **F** for the look on the photo. It then also appears under **Favourites** at the top, and stays in its group as well.
-- Drag a look up or down to change the order, also inside **Favourites**. Drag the title of a group to move the whole group.
+- Point at a look and click its star, or press **F** for the look on the photo. Or drag it onto the **★** above the list. It then also appears under **★**, and stays where it was as well.
+- Drag a look up or down to change the order, also among your favourites. Drag the title of a group to move the whole group.
 - **Note…** in the right-click menu keeps a few words with a look, such as "good for haldi". They appear when you point at it, and the search finds them.
 
 ## Looks in the manner of photographers
 
-**Photographers: people** (24 looks) and **Photographers: places** (18) follow the way popular portrait, wedding, travel and landscape photographers show their colours. For 40 of them the colours of public pictures were measured and compared with the average of all of them; two black-and-white ones were set by hand.
+The groups **Photographers: people** (24 looks, under **People**) and **Photographers: places** (18, under **Places**) follow the way popular portrait, wedding, travel and landscape photographers show their colours. For 40 of them the colours of public pictures were measured and compared with the average of all of them; two black-and-white ones were set by hand.
 
 - They are Photery's own looks, not anybody's presets, so they are named after their colours. Photos taken in other light will come out differently.
 - Skin is kept natural in all of them, and none of them breaks up skies or shadows.
 
 ## Fujifilm recipes
 
-- The group **Camera film** holds 17 film simulations, under short codes such as `CC Chrome` or `CN Classic`. They are Photery's own versions in the manner of the camera's, not copies of Fujifilm's files.
-- **Fujifilm recipe…** opens the settings of the camera: film, dynamic range, highlights, shadows, colour, chrome effects, white balance shift, grain, clarity, sharpness. The photo shows every change at once.
-- To use a recipe from a web page, copy its text and click **Fujifilm recipe…**. Most spellings are understood, in any order, as long as a film simulation is named.
+- The group **Camera film**, under **Film**, holds 17 film simulations, under short codes such as `CC Chrome` or `CN Classic`. They are Photery's own versions in the manner of the camera's, not copies of Fujifilm's files.
+- **Fujifilm Recipe…** in the **+** menu (⇧⌘F) opens the settings of the camera: film, dynamic range, highlights, shadows, colour, chrome effects, white balance shift, grain, clarity, sharpness. The photo shows every change at once.
+- To use a recipe from a web page, copy its text, then open **Fujifilm Recipe…**: Photery reads it by itself. Most spellings are understood, in any order, as long as a film simulation is named.
 - Made for photos that already look normal. On a photo with a strong look of its own, lower the strength.
 
 ## Film codes
 
-27 looks in the manner of classic films, under short codes such as `KP1 400`: a few letters for the film and its speed. They were measured from pictures that showed all of them on the same photo, and differ from those by 1.8 on average (on the ΔE scale above, about 1 is only just visible).
+27 looks in the manner of classic films, in a group under **Film**, with short codes such as `KP1 400`: a few letters for the film and its speed. They were measured from pictures that showed all of them on the same photo, and differ from those by 1.8 on average (on the ΔE scale above, about 1 is only just visible).
 
 - They come with a little grain. Its slider is under **Effects**.
 

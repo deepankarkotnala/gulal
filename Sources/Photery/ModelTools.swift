@@ -206,8 +206,8 @@ extension AppModel {
         guard let r = recipe else { return }
         if saving {
             library.save(r, id: recipeSource)
-            openLooks("My Fujifilm recipes", true)
-            say("Saved “\(r.name)” under My Fujifilm recipes.")
+            showMine(open: "My Fujifilm recipes")
+            say("Saved “\(r.name)” under Mine.")
             if let b = beforeRecipe, photo != nil { spread(from: b) { $0 = r.apply(to: $0) } }
         } else if let b = beforeRecipe, photo != nil { newUndoStep(); adj = b }
         recipe = nil; beforeRecipe = nil; recipeSource = nil

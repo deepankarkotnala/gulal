@@ -20,48 +20,52 @@ struct LooksPanel: View {
                 Text("Looks").font(.system(size: 12.5, weight: .semibold))
                 Spacer()
                 IconButton(symbol: "square.grid.3x2", help: "Six looks side by side (L)", active: model.wall != nil) { model.toggleWall() }.disabled(model.photo == nil)
-                Button("Import…") { model.chooseLooks() }.buttonStyle(SmallButton())
-                    .help("Lightroom presets (.xmp, .lrtemplate, .dng), LUTs (.cube, .3dl), .zip packs or whole folders")
+                Menu {
+                    Button("Import Presets and LUTs…") { model.chooseLooks() }
+                    Button("Match a Photo…") { model.chooseMatch() }.disabled(model.photo == nil)
+                    Button("Fujifilm Recipe…") { model.startRecipe() }
+                    if !library.hidden.isEmpty { Divider(); Button("Show \(library.hidden.count) Hidden Look\(library.hidden.count == 1 ? "" : "s") Again") { withAnimation { model.showHidden() } } }
+                } label: { Image(systemName: "plus").font(.system(size: 12.5, weight: .medium)) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().frame(width: 26, height: 26).contentShape(Rectangle())
+                    .help("Import presets and LUTs, build a look from any picture, or write a Fujifilm recipe").accessibilityLabel("Add looks")
             }
             .padding(.horizontal, 12).frame(height: 40)
             HStack(spacing: 5) {
                 Image(systemName: "magnifyingglass").font(.system(size: 10.5)).foregroundStyle(Theme.dim)
-                TextField("Search looks", text: $model.lookSearch).textFieldStyle(.plain).font(.system(size: 12))
+                TextField("Search all looks", text: $model.lookSearch).textFieldStyle(.plain).font(.system(size: 12))
                     .focused($searching).onChange(of: searching) { _, on in model.searchingLooks = on }
                     .onSubmit { searching = false }.onExitCommand { model.lookSearch = ""; searching = false }
                 if !model.lookSearch.isEmpty { Button { model.lookSearch = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.dim) }.buttonStyle(.plain).accessibilityLabel("Clear search") }
             }
             .padding(.horizontal, 8).frame(height: 26).background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 6)).padding(.horizontal, 12).padding(.bottom, 8)
+            VStack(spacing: 0) {
+                if model.lookSearch.isEmpty { LookTabs(model: model, dragger: dragger).padding(.horizontal, 12).padding(.bottom, 8) }
+                let none = model.adj.look == nil
+                Button { if !none || model.selected.count > 1 { model.chooseLook(nil) } } label: {
+                    HStack { Text("No look"); Spacer(); if none { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
+                        .font(.system(size: 12, weight: none ? .semibold : .regular)).padding(.horizontal, 9).frame(height: 27)
+                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityAddTraits(none ? .isSelected : []).padding(.horizontal, 12).padding(.bottom, 8)
             ScrollViewReader { proxy in ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
-                    let none = model.adj.look == nil
-                    Button { if !none || model.selected.count > 1 { model.chooseLook(nil) } } label: {
-                        HStack { Text("No look"); Spacer(); if none { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
-                            .font(.system(size: 12, weight: none ? .semibold : .regular)).padding(.horizontal, 9).frame(height: 27)
-                            .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(none ? .isSelected : []).padding(.bottom, 2)
-                    Button { model.chooseMatch() } label: {
-                        HStack { Text("Match a photo…"); Spacer(); Image(systemName: "photo.on.rectangle").font(.system(size: 11)).foregroundStyle(Theme.dim) }
-                            .font(.system(size: 12)).padding(.horizontal, 9).frame(height: 27).background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(model.photo == nil).padding(.bottom, 4)
-                        .help("Choose any picture whose colours you like, such as a saved post, and Photery builds a look from it")
-                    Button { model.startRecipe() } label: {
-                        HStack { Text("Fujifilm recipe…"); Spacer(); Image(systemName: "film").font(.system(size: 11)).foregroundStyle(Theme.dim) }
-                            .font(.system(size: 12)).padding(.horizontal, 9).frame(height: 27).background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
-                    }.buttonStyle(.plain).padding(.bottom, 4)
-                        .help("Write a recipe with the settings of a Fujifilm camera, or copy one from a web page first and it is filled in for you")
-
-                    ForEach(model.lookRows) { row($0) }
+                    if model.shownTab == .stars, model.lookSearch.isEmpty, library.favourites.isEmpty {
+                        Text("Nothing here yet. Point at a look in another tab and click its star, or press F for the look on the photo.").font(.system(size: 11.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true).padding(.vertical, 6)
+                    }
+                    let rows = model.lookRows
+                    if rows.isEmpty, !model.lookSearch.isEmpty { Text("Nothing found.").font(.system(size: 11.5)).foregroundStyle(Theme.dim).padding(.vertical, 6) }
+                    ForEach(rows) { row($0) }
                 }.padding(.horizontal, 12).padding(.bottom, 14)
                     .background(ScrollAnchor { dragger.anchor = $0 })
                     .simultaneousGesture(DragGesture(minimumDistance: 7, coordinateSpace: .named("looks")).onChanged { dragger.changed($0, model) }.onEnded { _ in dragger.ended(model) })
             }
-            .coordinateSpace(.named("looks")).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dragger.height = $0 }
-            .overlay { GroupSorter(model: model, dragger: dragger) }.overlay(alignment: .topLeading) { DraggedLook(model: model, dragger: dragger) }.clipped()
+            .id(model.lookSearch.isEmpty ? model.shownTab.rawValue : "search")
             // Stepping with the arrow keys keeps the chosen look in view.
             .onChange(of: model.lookCursor) { _, c in
                 if let r = model.lookRows.first(where: { r in r.pair.contains { r.section.key($0) == c } }) { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(r.id) } }
             } }
+            }
+            .coordinateSpace(.named("looks")).onGeometryChange(for: CGSize.self) { $0.size } action: { dragger.width = $0.width; dragger.height = $0.height }
+            .overlay { GroupSorter(model: model, dragger: dragger) }.overlay(alignment: .topLeading) { DraggedLook(model: model, dragger: dragger) }.clipped()
             if let look = model.adj.look {
                 ValueSlider(title: "\(library.name(for: look)) strength", value: Binding(get: { model.adj.look?.strength ?? 100 }, set: { model.setLookStrength($0) }), range: 0...100, rest: 100, signed: false)
                     .padding(.horizontal, 14).padding(.vertical, 10)
@@ -99,8 +103,7 @@ struct LooksPanel: View {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(r.pair, id: \.unique) { e in
                     LookTile(model: model, dragger: dragger, entry: e, section: r.section).contextMenu { menu(e) }.frame(maxWidth: .infinity)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("looks")) } action: { dragger.tiles[r.section.key(e)] = $0 }
-                        .onDisappear { dragger.tiles[r.section.key(e)] = nil }
+                        .modifier(Placed(dragger: dragger, list: \.tiles, key: r.section.key(e)))
                 }
                 if r.pair.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
             }.padding(.bottom, 8)
@@ -108,25 +111,17 @@ struct LooksPanel: View {
     }
     /// The title of a group. A click folds or unfolds it, and Photery remembers that.
     private func title(_ s: LookSection) -> some View {
-        let open = model.looksOpen(s.title, s.startsOpen), stars = s.title == LookSection.favourites, moving = dragger.dragged != nil
-        return VStack(alignment: .leading, spacing: 2) {
-            Button { if !dragger.justDragged { model.openLooks(s.title, !open) } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(open ? 90 : 0))
-                    if stars { Image(systemName: "star.fill").font(.system(size: 9)) }
-                    Text(s.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text("\(s.entries.count)").font(.system(size: 10.5)).monospacedDigit()
-                }.foregroundStyle(stars && moving && dragger.toFavourites ? Theme.accent : Theme.dim).frame(height: 26).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(stars ? "Looks with a star. They also stay in their groups." : "Click to fold or unfold, drag to move the whole group")
-            if stars, s.entries.isEmpty {
-                Text("Point at a look and click its star to keep it here, or press F.").font(.system(size: 11)).foregroundStyle(dragger.toFavourites ? Theme.accent : Theme.dim)
-                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 14).padding(.bottom, 6)
-            }
-        }
+        let open = model.looksOpen(s.title, s.startsOpen)
+        return Button { if !dragger.justDragged { model.openLooks(s.title, !open) } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(open ? 90 : 0))
+                Text(s.title).font(.system(size: 11.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Text("\(s.entries.count)").font(.system(size: 10.5)).monospacedDigit()
+            }.foregroundStyle(Theme.dim).frame(height: 26).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Click to fold or unfold, drag to move the whole group")
         .padding(.bottom, 4)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("looks")) } action: { dragger.titles[s.title] = $0 }
-        .onDisappear { dragger.titles[s.title] = nil }
+        .modifier(Placed(dragger: dragger, list: \.titles, key: s.title))
     }
 
     @ViewBuilder private func menu(_ e: LookEntry) -> some View {
@@ -136,6 +131,7 @@ struct LooksPanel: View {
         if model.items.count > 1, e.preset == nil { Button("Apply to All \(model.items.count) Photos") { model.chooseLookForAll(e.selection) } }
         Button(library.favourites.contains(e.unique) ? "Remove from Favourites" : "Add to Favourites") { model.star(e) }
         Button("Note…") { newNote = e.note; noting = e }
+        if e.preset == nil, e.own == nil, !library.luts.contains(where: { $0.id == e.id }), !library.lightroom.contains(where: { $0.id == e.id }) { Button("Hide This Look") { withAnimation { model.hideLook(e) } } }
         Divider()
         if let p = e.preset {
             Button("Rename…") { newName = p.name; renaming = p.look }
@@ -160,6 +156,26 @@ struct LooksPanel: View {
                 library.remove(ids)
             }
         } else if let l = BuiltInLook.all.first(where: { $0.id == e.id }) { Button("Save as .cube File…") { model.saveLookAsCube(l) } }
+    }
+}
+
+/// The parts of the list. A look that is dragged onto the star becomes a favourite.
+struct LookTabs: View {
+    let model: AppModel, dragger: LookDragger
+    var body: some View {
+        let tabs = model.lookTabs, tight = tabs.count > 5
+        HStack(spacing: 1) {
+            ForEach(tabs) { t in
+                let on = model.shownTab == t, target = t == .stars && dragger.dragged?.entry != nil
+                Button { if !dragger.justDragged { model.lookTab = t } } label: {
+                    Group { if t == .stars { Image(systemName: "star.fill").font(.system(size: 10.5)) } else { Text(t.title).font(.system(size: tight ? 11 : 11.5, weight: on ? .semibold : .regular)).fixedSize() } }
+                        .padding(.horizontal, tight ? 3 : 5).frame(maxWidth: t == .stars ? (tight ? 22 : 30) : .infinity).frame(height: 24)
+                        .foregroundStyle(target ? (dragger.toFavourites ? .white : Theme.accent) : on ? Theme.text : Theme.dim)
+                        .background(target && dragger.toFavourites ? Theme.accent : on ? Color(white: 0.32) : .clear, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(t == .stars ? "Favourites: looks with a star" : t == .mine ? "Your own presets, recipes and LUTs" : "").accessibilityLabel(t.title).accessibilityAddTraits(on ? .isSelected : [])
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("looks")) } action: { if t == .stars { dragger.titles[LookSection.favourites] = .init(rect: $0, by: UUID()) } }
+            }
+        }.padding(2).background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 7))
     }
 }
 

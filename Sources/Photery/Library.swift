@@ -114,6 +114,8 @@ final class Library {
     var favourites = UserDefaults.standard.stringArray(forKey: "favourites") ?? [] { didSet { UserDefaults.standard.set(favourites, forKey: "favourites") } }
     /// Where looks and whole groups were dragged to. Groups that were never touched aren't in here.
     var order = UserDefaults.standard.dictionary(forKey: "lookOrder") as? [String: [String]] ?? [:] { didSet { UserDefaults.standard.set(order, forKey: "lookOrder") } }
+    /// Built-in looks that the user doesn't want to see.
+    var hidden = UserDefaults.standard.stringArray(forKey: "hiddenLooks") ?? [] { didSet { UserDefaults.standard.set(hidden, forKey: "hiddenLooks") } }
     var groupOrder = UserDefaults.standard.stringArray(forKey: "lookGroups") ?? [] { didSet { UserDefaults.standard.set(groupOrder, forKey: "lookGroups") } }
 
     /// Read by the engine from other threads.

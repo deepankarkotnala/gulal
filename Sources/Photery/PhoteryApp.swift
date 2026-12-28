@@ -253,7 +253,7 @@ struct RootView: View {
         .sheet(isPresented: $model.showPrint) { PrintSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .alert("Save preset", isPresented: $model.askPresetName) {
             TextField("Name", text: $presetName)
-            Button("Save") { let n = presetName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { model.library.addPreset(n, model.adj); model.say("Saved “\(n)” under My presets.") }; presetName = "" }
+            Button("Save") { let n = presetName.trimmingCharacters(in: .whitespaces); if !n.isEmpty { model.library.addPreset(n, model.adj); model.showMine(open: "My presets"); model.say("Saved “\(n)” under Mine.") }; presetName = "" }
             Button("Cancel", role: .cancel) { presetName = "" }
         } message: { Text("Keeps the look and every slider. Masks and face smoothing find the sky, faces and people again in each photo. The crop, text and brushwork aren't included.") }
         .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
@@ -474,6 +474,9 @@ enum Automation {
                     print(String(format: "HELD %d in %.2f s", n, Date().timeIntervalSince(t))); fflush(stdout)
                 case "order": let s = m.lookSections; print("GROUPS", s.map(\.title).joined(separator: ", ")); for g in s where g.title == "Favourites" || g.title == arg { print("  ", g.title, g.entries.map(\.name).prefix(8)) }; fflush(stdout)
                 case "star": m.starCurrent()
+                case "tab": m.lookTab = LookTab(rawValue: arg) ?? .people
+                case "hide": if let e = m.allLookSections.lazy.flatMap(\.entries).first(where: { $0.name == arg }) { m.hideLook(e) }
+                case "show-hidden": m.showHidden()
                 case "wall": if let n = Int(arg) { m.chooseFromWall(n - 1) } else if arg == "next" { m.turnWall(1) } else if arg == "back" { m.turnWall(-1) } else { m.toggleWall() }; print("WALL", m.wall.map { "\($0.group) \($0.page + 1): " + m.wallLooks($0).dropFirst($0.page * 6).prefix(6).map(\.name).joined(separator: ", ") } ?? "closed"); fflush(stdout)
                 case "sheet": m.showFinish = arg == "finish"; m.showImport = arg == "import"; m.showID = arg == "id"
                 case "printery": m.openInPrintery(); while m.exportProgress != nil { try? await Task.sleep(for: .milliseconds(30)) }; try? await Task.sleep(for: .seconds(1.5)); print("MESSAGE", m.message ?? "-"); fflush(stdout)
@@ -521,9 +524,9 @@ enum Automation {
                     var j = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(m.export)) as! [String: Any]
                     j.merge((try? JSONSerialization.jsonObject(with: Data(arg.utf8)) as? [String: Any]) ?? [:]) { $1 }
                     if let e = try? JSONDecoder().decode(ExportSettings.self, from: JSONSerialization.data(withJSONObject: j)) { m.export = e }
-                case "scroll":       // moves the right panel: "scroll 400"
-                    func find(_ v: NSView) -> [NSScrollView] { (v as? NSScrollView).map { [$0] } ?? v.subviews.flatMap(find) }
-                    if let w = NSApp.windows.first(where: \.isVisible), let c = w.contentView, let v = find(c).filter({ $0.convert($0.bounds, to: nil).minX > w.frame.width - 320 && $0.bounds.height > 200 }).first { v.contentView.scroll(to: CGPoint(x: 0, y: Double(arg) ?? 0)); v.reflectScrolledClipView(v.contentView) }
+                case "scroll", "scroll-looks":       // moves the right panel, or the list of looks: "scroll 400"
+                    @MainActor func find(_ v: NSView) -> [NSScrollView] { if let s = v as? NSScrollView { return [s] }; return v.subviews.flatMap(find) }
+                    if let w = NSApp.windows.first(where: \.isVisible), let c = w.contentView, let v = find(c).filter({ let x = $0.convert($0.bounds, to: nil).minX; return (p[0] == "scroll" ? x > w.frame.width - 320 : x < 100) && $0.bounds.height > 200 }).first { v.contentView.scroll(to: CGPoint(x: 0, y: min(Double(arg) ?? 0, max((v.documentView?.frame.height ?? 0) - v.contentView.bounds.height, 0)))); v.reflectScrolledClipView(v.contentView) }
                 case "copy": m.copyStyle()
                 case "paste": m.pasteStyle()
                 case "auto": m.auto()
@@ -561,6 +564,26 @@ enum Automation {
                                                     characters: codes[arg] == nil ? arg : "", charactersIgnoringModifiers: codes[arg] == nil ? arg : "", isARepeat: false, keyCode: codes[arg] ?? 0) { if w === main { NSApp.postEvent(e, atStart: false) } else if t != .keyDown || !w.performKeyEquivalent(with: e) { w.sendEvent(e) } }
                         try? await Task.sleep(for: .milliseconds(60))
                     }
+                case "menu-at", "right-menu-at":    // opens the menu there for a moment, prints it and chooses a line of it: "menu-at 211,60,Fujifilm Recipe…"
+                    let n = arg.split(separator: ",", maxSplits: 2).map(String.init), left = p[0] == "menu-at"
+                    guard let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }) else { break }
+                    let seen = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { note in
+                        MainActor.assumeIsolated {
+                            guard let menu = note.object as? NSMenu else { return }
+                            let t = Timer(timeInterval: 0.12, repeats: false) { _ in
+                                MainActor.assumeIsolated {
+                                    print("MENU", menu.items.map { $0.isSeparatorItem ? "|" : $0.title + ($0.isEnabled ? "" : " (off)") }); fflush(stdout)
+                                    menu.cancelTracking()
+                                    if n.count > 2, let i = menu.items.firstIndex(where: { $0.title == n[2] }) { menu.performActionForItem(at: i) }
+                                }
+                            }
+                            RunLoop.main.add(t, forMode: .common)
+                        }
+                    }
+                    if let e = NSEvent.mouseEvent(with: left ? .leftMouseDown : .rightMouseDown, location: CGPoint(x: Double(n[0]) ?? 0, y: w.frame.height - (Double(n[1]) ?? 0)), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                  windowNumber: w.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+                    try? await Task.sleep(for: .seconds(1))
+                    NotificationCenter.default.removeObserver(seen)
                 case "direct": direct = arg == "on"
                 case "mid-drag": midDrag = arg      // the next drag stops for a picture before the button is let go
                 case "front": NSApp.activate(ignoringOtherApps: true); NSApp.windows.first(where: \.isVisible)?.makeKeyAndOrderFront(nil); print("KEY", NSApp.isActive, NSApp.keyWindow != nil)
@@ -587,7 +610,7 @@ enum Automation {
                     _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }
                     print(String(format: "MEMORY %@%@: %.0f MB now, %.0f MB at most since the start", arg, env["MallocLargeCache"] == "0" ? "" : " (large blocks are kept!)", Double(info.phys_footprint) / 1_048_576, Double(info.ledger_phys_footprint_peak) / 1_048_576)); fflush(stdout)
                 case "quit": NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)     // not from inside a task, as with ⌘Q
-                case "menu-quit": if let m = NSApp.mainMenu?.items.first?.submenu, let i = m.items.lastIndex(where: { $0.keyEquivalent == "q" }) { print("menu", m.items[i].title); fflush(stdout); RunLoop.main.perform { m.performActionForItem(at: i) } }
+                case "menu-quit": if let m = NSApp.mainMenu?.items.first?.submenu, let i = m.items.lastIndex(where: { $0.keyEquivalent == "q" }) { print("menu", m.items[i].title); fflush(stdout); RunLoop.main.perform { MainActor.assumeIsolated { NSApp.mainMenu?.items.first?.submenu?.performActionForItem(at: i) } } }
                 case "close-window": NSApp.windows.first(where: \.isVisible)?.perform(#selector(NSWindow.performClose(_:)), with: nil, afterDelay: 0)
                 case "answer":              // the next question is answered with this button, counted from the right
                     let n = Int(arg) ?? 1, t = Timer(timeInterval: 0.2, repeats: true) { t in

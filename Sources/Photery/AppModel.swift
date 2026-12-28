@@ -134,6 +134,13 @@ final class AppModel {
     var splitAt: CGFloat? { didSet { redraw() } }
     var straightening = false
     var lookSearch = ""
+    /// The part of the list that is shown.
+    var lookTab = LookTab(rawValue: UserDefaults.standard.string(forKey: "lookTab") ?? "") ?? .people {
+        didSet {
+            UserDefaults.standard.set(lookTab.rawValue, forKey: "lookTab")
+            if lookTab != oldValue, wall != nil { wall = nil; toggleWall() }
+        }
+    }
     /// Groups of looks that were folded or unfolded, until the next start; after that the saved settings tell.
     var lookFolds: [String: Bool] = [:]
     /// Whether the search field for looks is being typed in.
@@ -1175,7 +1182,7 @@ final class AppModel {
             var notes: [String] = [], problems: [String] = []
             if !luts.isEmpty {
                 let r = await library.importLUTs(luts)
-                if !r.added.isEmpty { notes.append(r.added.count == 1 ? "Imported “\(r.added[0].name)”." : "Imported \(r.added.count) LUTs.") }
+                if !r.added.isEmpty { notes.append(r.added.count == 1 ? "Imported “\(r.added[0].name)”." : "Imported \(r.added.count) LUTs."); showMine(open: "Imported LUTs") }
                 problems += r.problems
             }
             if !lr.isEmpty {
@@ -1188,7 +1195,7 @@ final class AppModel {
                 library.add(r.presets)
                 let matched = r.presets.filter { $0.correction != nil }.count
                 if !r.presets.isEmpty {
-                    for g in Set(r.presets.map(\.group)) { openLooks(g, true) }
+                    for g in Set(r.presets.map(\.group)) { showMine(open: g) }
                     notes.append(r.presets.count == 1 ? "Imported “\(r.presets[0].name)”." : "Imported \(r.presets.count) Lightroom presets.")
                     if matched > 0 { notes.append(matched == r.presets.count ? "Matched to Lightroom's own rendering." : "\(matched) are matched to Lightroom's own rendering.") }
                 }
@@ -1230,7 +1237,7 @@ final class AppModel {
                 let item = try library.addMatched(lut, name: "Like \(url.deletingPathExtension().lastPathComponent)")
                 chooseLook(LookSelection(id: item.id))
                 refreshLookThumbs(delay: 0)
-                say("Made “\(item.name)”. You'll find it under Imported LUTs.")
+                say("Made “\(item.name)”. You'll find it under Mine."); showMine(open: "Imported LUTs")
             } catch { say(error.localizedDescription) }
         }
     }

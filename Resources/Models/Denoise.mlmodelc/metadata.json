@@ -1,7 +1,7 @@
 [
   {
     "metadataOutputVersion" : "3.0",
-    "shortDescription" : "Noise removal for Gulal. Input: display values 0...1, output: what has to be added.",
+    "shortDescription" : "Noise removal for Photery. Input: display values 0...1, output: what has to be added.",
     "outputSchema" : [
       {
         "hasShapeFlexibility" : "0",
