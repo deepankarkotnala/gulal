@@ -52,8 +52,9 @@ public final class SceneAnalysis: @unchecked Sendable {
     }
     /// Where the faces have bare skin, 0...1. Known once `faceSkin` has run.
     private(set) var skinMap: [Float]?
-    private var _faces: [Face]?, _labels: [UInt8]?
-    var _person: [Float]?
+    private var _faces: [Face]?
+    var _labels: [UInt8]?
+    var _person: [Float]?, _edges: [SIMD4<Float>]?
     var _each: [[Bool]]?
 
     static let longSide: CGFloat = 1400
@@ -315,7 +316,9 @@ public final class SceneAnalysis: @unchecked Sendable {
         for i in 0..<n {
             if near[i] > 0.94 { sure[i] = 1 } else if near[i] < 0.05, leaves[i] < 0.3 || around[i] < 0.02 { not[i] = 1 }
         }
-        let first = matte(sure, not, fallback: near, around: around)
+        let soft = blur4(each { SIMD4(rgb[$0], 1) }, 1)
+        for (i, wrong) in wallPieces(sure, coarse, near, soft).enumerated() where wrong { sure[i] = 0; not[i] = 1 }
+        let first = zip(matte(sure, not, fallback: near, around: around), clouds(sure, not, leaves, soft)).map { max($0, $1) }
         let grown = throughLeaves(first, sure: sure, not: not, leaves: leaves)
         // What was added is now known sky too. Go over the borders once more with it.
         let solid = blur(grown.map { $0 > 0.85 ? 1 : 0 }, 2), wide = blur(grown, max(Int(long * 0.008), 3))
@@ -326,6 +329,71 @@ public final class SceneAnalysis: @unchecked Sendable {
         return out
     }
 
+    /// The network works on a small copy, so its border sometimes runs through the middle of a wall. Such a piece has a colour that the rest of the sky
+    /// has nowhere, while something close by that isn't sky has exactly that colour. It isn't taken for sky just because the network says so.
+    private func wallPieces(_ sure: [Float], _ coarse: [Float], _ near: [Float], _ soft: [SIMD4<Float>]) -> [Bool] {
+        let long = Float(max(width, height)), wide = blur(coarse, Int(long * 0.035)), colours = palette({ wide[$0] > 0.97 }, 9)
+        guard !colours.isEmpty else { return [] }
+        func colour(_ i: Int) -> SIMD3<Float> { SIMD3(soft[i].x, soft[i].y, soft[i].z) }
+        let ring = around([0.010, 0.020, 0.032, 0.045, 0.060])
+        let odd = each { i in near[i] >= 0.05 && wide[i] < 0.985 && !colours.contains { simd_distance_squared($0, colour(i)) < 0.022 } }
+        let found: [Bool] = each { i in
+            guard odd[i], sure[i] > 0 else { return false }
+            var same = 0
+            self.look(ring, i) { k in if near[k] < 0.05, simd_distance_squared(colour(i), colour(k)) < 0.0014 { same += 1 } }
+            return same >= 3
+        }
+        guard found.contains(true) else { return [] }
+        // The whole patch, not only the part that lies close enough.
+        return spread(from: found, Int(long * 0.12)) { a, b in odd[b] && simd_distance_squared(colour(a), colour(b)) < 0.0006 }.map { $0 >= 0 }
+    }
+    /// A sky with clouds has many colours: next to a head it can be white, and grey all around that. So in the band between sure sky and
+    /// surely not sky, every even patch is compared with the single colours of the sky close by. White hair and white walls are left out.
+    private func clouds(_ sure: [Float], _ not: [Float], _ leaves: [Float], _ soft: [SIMD4<Float>]) -> [Float] {
+        let w = width, h = height, long = Float(max(w, h)), body = person(), ring = around([0.010, 0.016, 0.025, 0.038, 0.055])
+        func colour(_ i: Int) -> SIMD3<Float> { SIMD3(soft[i].x, soft[i].y, soft[i].z) }
+        let like: [Float] = each { i in
+            guard sure[i] == 0, not[i] == 0, body[i] < 0.5 else { return 0 }
+            let x = i % w, y = i / w
+            guard x > 2, y > 2, x < w - 3, y < h - 3 else { return 0 }
+            let c = colour(i), step = max(simd_distance_squared(colour(i + 2), colour(i - 2)), simd_distance_squared(colour(i + 2 * w), colour(i - 2 * w))), even = exp(-step / (leaves[i] > 0.3 ? 0.0016 : 0.0025))
+            guard even > 0.05 else { return 0 }
+            // The second-closest colour of the sky, so that a single odd pixel doesn't decide.
+            var a = Float.infinity, a2 = Float.infinity, b = Float(1)
+            self.look(ring, i) { k in
+                if sure[k] > 0 { let d = simd_distance_squared(c, colour(k)); if d < a { a2 = a; a = d } else if d < a2 { a2 = d } } else if not[k] > 0 { b = min(b, simd_distance_squared(c, colour(k))) }
+            }
+            let other = min(max((b.squareRoot() - 0.05) / 0.07, 0), 1), free = 1 - min(max((body[i] - 0.1) / 0.4, 0), 1)
+            return exp(-a2 / 0.0032) * other * other * (3 - 2 * other) * even * free
+        }
+        // Only what the sky runs into without an edge. A light blue door has the colour of the sky too, but there is a wall in between.
+        let reached = spread(from: sure.map { $0 > 0 }, Int(long * 0.035)) { a, b in like[b] > 0.4 && simd_distance_squared(colour(a), colour(b)) < 0.0012 }
+        // Half sure would leave half of the old cloud behind.
+        return each { i in guard sure[i] == 0, reached[i] >= 0 else { return 0 }; let t = min(max((like[i] - 0.25) / 0.35, 0), 1); return t * t * (3 - 2 * t) }
+    }
+    /// Places in circles around a pixel, at these shares of the longer side.
+    private func around(_ radii: [Float]) -> [SIMD2<Int32>] {
+        let long = Float(max(width, height))
+        return radii.enumerated().flatMap { n, r in (0..<12).map { k in let a = (Float(k) + Float(n) * 0.4) / 12 * 2 * .pi; return SIMD2(Int32((cos(a) * r * long).rounded()), Int32((sin(a) * r * long).rounded())) } }
+    }
+    @inline(__always) private func look(_ ring: [SIMD2<Int32>], _ i: Int, _ at: (Int) -> Void) {
+        let x = i % width, y = i / width
+        for d in ring { let u = x + Int(d.x), v = y + Int(d.y); if u >= 0, v >= 0, u < width, v < height { at(v * width + u) } }
+    }
+    /// The main colours of the marked pixels, from dark to light.
+    private func palette(_ pick: (Int) -> Bool, _ k: Int) -> [SIMD3<Float>] {
+        var s: [SIMD3<Float>] = []
+        for i in stride(from: 0, to: width * height, by: 23) where pick(i) { s.append(rgb[i]) }
+        guard s.count >= k * 8 else { return [] }
+        s.sort { $0.x + $0.y + $0.z < $1.x + $1.y + $1.z }
+        var c = (0..<k).map { s[($0 * 2 + 1) * s.count / (k * 2)] }
+        for _ in 0..<8 {
+            var sum = [SIMD4<Float>](repeating: .zero, count: k)
+            for v in s { var b = 0, d = Float.infinity; for j in 0..<k { let e = simd_distance_squared(v, c[j]); if e < d { d = e; b = j } }; sum[b] += SIMD4(v, 1) }
+            for j in 0..<k where sum[j].w > 0 { c[j] = SIMD3(sum[j].x, sum[j].y, sum[j].z) / sum[j].w }
+        }
+        return c
+    }
     /// Decides the band between sure sky and surely not sky. Every pixel is compared with the sky and the other colour nearby.
     private func matte(_ sure: [Float], _ not: [Float], fallback near: [Float], around: [Float]) -> [Float] {
         let n = width * height, long = Float(max(width, height))
@@ -363,19 +431,6 @@ public final class SceneAnalysis: @unchecked Sendable {
     private func throughLeaves(_ mask: [Float], sure: [Float], not: [Float], leaves: [Float]) -> [Float] {
         let n = width * height
         var out = mask
-        func palette(_ pick: (Int) -> Bool, _ k: Int) -> [SIMD3<Float>] {
-            var s: [SIMD3<Float>] = []
-            for i in stride(from: 0, to: n, by: 23) where pick(i) { s.append(rgb[i]) }
-            guard s.count >= k * 8 else { return [] }
-            s.sort { $0.x + $0.y + $0.z < $1.x + $1.y + $1.z }
-            var c = (0..<k).map { s[($0 * 2 + 1) * s.count / (k * 2)] }
-            for _ in 0..<8 {
-                var sum = [SIMD4<Float>](repeating: .zero, count: k)
-                for v in s { var b = 0, d = Float.infinity; for j in 0..<k { let e = simd_distance_squared(v, c[j]); if e < d { d = e; b = j } }; sum[b] += SIMD4(v, 1) }
-                for j in 0..<k where sum[j].w > 0 { c[j] = SIMD3(sum[j].x, sum[j].y, sum[j].z) / sum[j].w }
-            }
-            return c
-        }
         let above = palette({ sure[$0] > 0 }, 7)
         // Sky already showing between the branches must not be counted among the colours of the tree.
         let below = palette({ i in (not[i] > 0 || leaves[i] > 0.6 && mask[i] < 0.2) && !above.contains { simd_distance_squared($0, rgb[i]) < 0.012 } }, 9)
@@ -610,13 +665,32 @@ public final class SceneAnalysis: @unchecked Sendable {
         }
         return nil
     }
-    /// Which pixels of a part of the photo belong to people.
+    /// Which pixels of a part of the photo belong to people, roughly.
     func people(in area: CGRect, of photo: CGSize, _ w: Int, _ h: Int) -> [Bool] {
         lock.lock(); defer { lock.unlock() }
         let p = person()
         return (0..<(w * h)).map { i in
             let x = min(Int((area.minX + CGFloat(i % w)) / photo.width * CGFloat(width)), width - 1), y = min(Int((area.minY + CGFloat(i / w)) / photo.height * CGFloat(height)), height - 1)
             return p[y * width + x] > 0.4
+        }
+    }
+    func readyForPeople() { lock.lock(); defer { lock.unlock() }; if _edges == nil { _edges = follow(person(), radius: 4, epsilon: 2e-4) } }
+    /// Which pixels of a part of the photo belong to people. `colours` are the photo's display values there: with them the outline follows the edges in it exactly.
+    func people(in area: CGRect, of photo: CGSize, _ w: Int, _ h: Int, colours c: [SIMD3<Float>]) -> [Bool] {
+        lock.lock(); defer { lock.unlock() }
+        readyForPeople()
+        let k = _edges!, kx = Float(width) / Float(photo.width), ky = Float(height) / Float(photo.height), x0 = Float(area.minX), y0 = Float(area.minY)
+        return [Bool](unsafeUninitializedCapacity: w * h) { out, n in
+            nonisolated(unsafe) let out = out
+            DispatchQueue.concurrentPerform(iterations: h) { y in
+                let v = min(max((y0 + Float(y) + 0.5) * ky - 0.5, 0), Float(height) - 1.001), j = Int(v), fy = v - Float(j)
+                for x in 0..<w {
+                    let u = min(max((x0 + Float(x) + 0.5) * kx - 0.5, 0), Float(width) - 1.001), i = Int(u), fx = u - Float(i), q = j * width + i
+                    let a = k[q] + (k[q + 1] - k[q]) * fx, b = k[q + width] + (k[q + width + 1] - k[q + width]) * fx, e = a + (b - a) * fy, p = c[y * w + x]
+                    (out.baseAddress! + y * w + x).initialize(to: e.x * p.x + e.y * p.y + e.z * p.z + e.w > 0.45)
+                }
+            }
+            n = w * h
         }
     }
     private final class Pieces: @unchecked Sendable {

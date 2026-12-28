@@ -157,6 +157,7 @@ enum SkyKernels {
         float3 C = guide.read(gid).rgb, old = p.old.rgb;
         float m = clamp((dot(enc(clamp(W2SRGB * C, 0.0, 1.0)), k.rgb) + k.a - 0.07) / 0.86, 0.0, 1.0);
         float inside = smoothstep(0.90, 1.0, m);
+        float3 most = float3(1e4);
         if (p.old.a > 0.5) {
             float4 e = mapped(edges, uv);
             // Where the background is out of focus, the mask alone would end somewhere in the middle of the blur.
@@ -171,11 +172,14 @@ enum SkyKernels {
             }
             // Nothing of the old sky's own light and shade may stay behind.
             inside = mix(full, smoothstep(0.86, 1.0, m), soft);
+            // Where the old sky was lighter than around, as at a white cloud, the difference would stay behind as a bright rim. No more may be left than the edge itself has.
+            // A white wall in front of a white sky says nothing about how much of each is in a pixel, so there it doesn't apply.
+            most = mix(most, (1.0 - m) * (e.rgb * 1.8 + 0.04), smoothstep(0.45, 0.85, m) * smoothstep(0.3, 0.9, e.a) * smoothstep(0.50, 0.75, length(old - e.rgb) / max(length(old), 0.05)));
         }
         m *= p.size.w; inside *= p.size.w;
         float3 S = sky.sample(smp, q).rgb * p.look.x;
         // At a soft edge, only the share of the old sky in the pixel is exchanged. That keeps hair and leaves as they are.
-        float3 edge = max((s.rgb - old * m) * p.tint.rgb, 0.0) + S * m;
+        float3 edge = clamp((s.rgb - old * m) * p.tint.rgb, 0.0, most) + S * m;
         s.rgb = mix(edge, S, inside);
         dst.write(s, gid);
     }

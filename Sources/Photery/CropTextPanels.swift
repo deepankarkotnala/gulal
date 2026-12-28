@@ -5,7 +5,7 @@ struct CropPanel: View {
     @Bindable var model: AppModel
     @State private var portrait = false
 
-    private static let shapes: [(String, Double?)] = [("Free", nil), ("Original", 0), ("1 : 1", 1), ("4 : 5", 5.0 / 4), ("4 × 6", 1.5), ("5 × 7", 1.4), ("8 × 10", 1.25), ("A4", 1.41421), ("16 : 9", 16.0 / 9)]
+    private static let shapes: [(String, Double?)] = [("Free", nil), ("Original", 0), ("1 : 1", 1), ("4 : 5", 5.0 / 4), ("3 : 4", 4.0 / 3), ("4 × 6", 1.5), ("5 × 7", 1.4), ("8 × 10", 1.25), ("A4", 1.41421), ("16 : 9", 16.0 / 9)]
     @State private var shape = "Free"
 
     var body: some View {

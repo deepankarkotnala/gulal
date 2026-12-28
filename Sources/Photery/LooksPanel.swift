@@ -24,6 +24,7 @@ struct LooksPanel: View {
                     Button("Import Presets and LUTs…") { model.chooseLooks() }
                     Button("Match a Photo…") { model.chooseMatch() }.disabled(model.photo == nil)
                     Button("Fujifilm Recipe…") { model.startRecipe() }
+                    if !model.taste.choices.isEmpty { Divider(); Button("Forget What Photery Learned About Your Taste") { model.forgetTaste() } }
                     if !library.hidden.isEmpty { Divider(); Button("Show \(library.hidden.count) Hidden Look\(library.hidden.count == 1 ? "" : "s") Again") { withAnimation { model.showHidden() } } }
                 } label: { Image(systemName: "plus").font(.system(size: 12.5, weight: .medium)) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().frame(width: 26, height: 26).contentShape(Rectangle())
@@ -41,11 +42,16 @@ struct LooksPanel: View {
             VStack(spacing: 0) {
                 if model.lookSearch.isEmpty { LookTabs(model: model, dragger: dragger).padding(.horizontal, 12).padding(.bottom, 8) }
                 let none = model.adj.look == nil
-                Button { if !none || model.selected.count > 1 { model.chooseLook(nil) } } label: {
-                    HStack { Text("No look"); Spacer(); if none { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
-                        .font(.system(size: 12, weight: none ? .semibold : .regular)).padding(.horizontal, 9).frame(height: 27)
-                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityAddTraits(none ? .isSelected : []).padding(.horizontal, 12).padding(.bottom, 8)
+                HStack(spacing: 6) {
+                    Button { if !none || model.selected.count > 1 { model.chooseLook(nil) } } label: {
+                        HStack { Text("No look"); Spacer(minLength: 0); if none { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) } }
+                            .font(.system(size: 12, weight: none ? .semibold : .regular)).padding(.horizontal, 9).frame(height: 27)
+                            .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(none ? .isSelected : [])
+                    Button { model.showSuited() } label: {
+                        Text("For this photo").font(.system(size: 12)).frame(maxWidth: .infinity).frame(height: 27).background(Theme.raised, in: RoundedRectangle(cornerRadius: 5)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(model.photo == nil).help("The six looks that suit this photo best, side by side. Learns from the looks you keep")
+                }.padding(.horizontal, 12).padding(.bottom, 8)
             ScrollViewReader { proxy in ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if model.shownTab == .stars, model.lookSearch.isEmpty, library.favourites.isEmpty {

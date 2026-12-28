@@ -133,6 +133,25 @@ extension AppModel {
         for i in s where i.isBest != (i === best) { i.isBest = i === best }
     }
 
+    // MARK: Best faces
+
+    /// The photos the best faces would be taken from: the selected ones, or the similar shots of this moment.
+    var facesFrom: [PhotoItem] {
+        guard let c = current else { return [] }
+        let list = selected.count > 1 ? items.filter { selected.contains($0.id) } : series(of: c).filter { !$0.isRejected || $0 === c }
+        guard list.count > GroupShot.most else { return list }
+        let good = Set(list.sorted { ($0 === c ? 9 : $0.mark, $0.check?.score ?? -9) > ($1 === c ? 9 : $1.mark, $1.check?.score ?? -9) }.prefix(GroupShot.most).map(\.id))
+        return list.filter { good.contains($0.id) }
+    }
+    func startBestFaces() {
+        guard faces == nil, duel == nil, hasPhoto else { return }
+        let list = facesFrom
+        guard list.count > 1 else { say("Select two or more photos of the same people, taken one right after the other. Then everybody can get their best face."); return }
+        flush()
+        let top = list.map(\.mark).max() ?? 0, starred = list.indices.filter { list[$0].mark == top }
+        faces = BestFaces(list, favourite: top > 0 && starred.count == 1 ? starred[0] : nil)
+    }
+
     // MARK: Two at a time
 
     func startDuel() {

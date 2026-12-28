@@ -137,11 +137,13 @@ struct PanelSection<Content: View>: View {
 struct Segments<T: Hashable>: View {
     let options: [(T, String)]
     @Binding var selection: T
+    /// Longer words get more room, so that many fit.
+    var tight = false
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: tight ? 1 : 2) {
             ForEach(options, id: \.0) { o in
                 Button { selection = o.0 } label: {
-                    Text(o.1).font(.system(size: 11.5, weight: selection == o.0 ? .semibold : .regular)).lineLimit(1)
+                    Text(o.1).font(.system(size: 11.5, weight: selection == o.0 ? .semibold : .regular)).lineLimit(1).fixedSize(horizontal: tight, vertical: false).padding(.horizontal, tight ? 3 : 0)
                         .frame(maxWidth: .infinity).frame(height: 24)
                         .foregroundStyle(selection == o.0 ? Theme.text : Theme.dim)
                         .background(selection == o.0 ? Color(white: 0.32) : .clear, in: RoundedRectangle(cornerRadius: 5))

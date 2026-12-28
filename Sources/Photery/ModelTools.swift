@@ -10,13 +10,54 @@ extension AppModel {
 
     // MARK: Removing things
 
-    /// Takes in what was just painted. Painting over an earlier spot again makes that one larger.
+    /// The healing brush as a share of the photo's longer side, at the size it is shown now.
+    var healRadius: Double { min(max(healSize / max(Double(onScreen(1)), 1), 0.0004), 0.2) }
+    /// Loads what the first click needs, so that it is as quick as the others.
+    func readyToHeal() {
+        guard let photo else { return }
+        Task.detached(priority: .utility) { photo.readyToHeal() }
+    }
+    /// Which healed place is under the pointer.
+    func healed(at p: CGPoint) -> Retouch.Removal? {
+        guard let photo else { return nil }
+        return adj.retouch.removals.last { r in r.strokes.contains { s in
+            let q = stride(from: 0, to: s.points.count - 1, by: 2).map { onCanvas(CGPoint(x: Double(s.points[$0]), y: Double(s.points[$0 + 1])), photo) }, r = max(onScreen(Double(s.radius)), 8)
+            return q.contains { hypot($0.x - p.x, $0.y - p.y) < r }
+        } }
+    }
+    func bringBack(at p: CGPoint) {
+        if let hit = healed(at: p) { newUndoStep(); adj.retouch.removals.removeAll { $0.id == hit.id }; return }
+        // From before there was a healing brush.
+        if let hit = adj.retouch.spots.last(where: { let c = place(of: $0); return hypot(c.x - p.x, c.y - p.y) < max(onScreen(Double($0.radius)), 8) }) { newUndoStep(); adj.retouch.spots.removeAll { $0.id == hit.id } }
+    }
+    /// After the sky, the lens or a mask was changed, healed places are worked out again as soon as the slider rests.
+    func settleSoon() {
+        settling?.cancel()
+        guard let photo, !photo.isSettled(adj), photo.hasRemoved(adj.retouch) else { return }
+        settling = Task {
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled, self.photo === photo else { return }
+            let a = adj
+            await Task.detached(priority: .userInitiated) { photo.settle(a) }.value
+            guard self.photo === photo else { return }
+            redraw(); refreshStats(delay: 0)
+            if zoom == nil { Task.detached(priority: .utility) { photo.releaseFull(noise: false) } }
+            if a != adj { settleSoon() }
+        }
+    }
+
+    /// Takes in what was just painted. Painting over an earlier place again adds to that one.
     func remove(_ d: Retouch.Removal) {
         guard let photo else { return }
         let size = photo.size, long = max(size.width, size.height)
         func dots(_ r: Retouch.Removal) -> [(CGPoint, CGFloat)] { r.strokes.flatMap { s in stride(from: 0, to: s.points.count - 1, by: 2).map { (CGPoint(x: CGFloat(s.points[$0]) * size.width, y: CGFloat(s.points[$0 + 1]) * size.height), CGFloat(s.radius) * long) } } }
         let new = dots(d)
-        func touches(_ r: Retouch.Removal) -> Bool { let old = dots(r); return new.contains { a in old.contains { b in hypot(a.0.x - b.0.x, a.0.y - b.0.y) < a.1 + b.1 } } }
+        // Again means: over the same place. Two pimples side by side stay apart, even if the brush touches both.
+        func touches(_ r: Retouch.Removal) -> Bool {
+            let old = dots(r)
+            func inside(_ a: [(CGPoint, CGFloat)], _ b: [(CGPoint, CGFloat)]) -> Bool { a.lazy.filter { p in b.contains { q in hypot(p.0.x - q.0.x, p.0.y - q.0.y) < q.1 } }.count * 2 >= a.count }
+            return inside(new, old) || inside(old, new)
+        }
         newUndoStep()
         var r = adj.retouch
         var joined = d
@@ -29,7 +70,7 @@ extension AppModel {
         r.removals.append(joined)
         adj.retouch = r
     }
-    /// The middle of what was painted, on the canvas.
+    /// The middle of what was painted, on the canvas, for its mark.
     func place(of r: Retouch.Removal) -> CGPoint {
         guard let photo else { return .zero }
         var box = CGRect.null

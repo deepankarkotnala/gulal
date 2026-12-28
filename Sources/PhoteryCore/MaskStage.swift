@@ -47,7 +47,8 @@ extension Photo {
         if faces, a.retouch.brightensFaces { _ = faceDetails(wait: true, engine: engine) }
         if faces, a.retouch.circles > 0 { _ = underEyes(wait: true, engine: engine) }
         if faces, a.retouch.pimples { _ = pimples(wait: true, engine: engine) }
-        if faces { for r in a.retouch.removals { let p = patch(for: r, wait: true, engine: engine); if noise, a.reducesNoise { p?.findNoise(engine) } } }
+        if faces { for r in a.retouch.removals { let p = patch(for: r, among: a.retouch.removals, wait: true, engine: engine); if noise, a.reducesNoise { p?.findNoise(engine) } } }
+        if faces { settle(a, engine: engine) }
         if noise, a.reducesNoise { _ = self.noise(for: size, wait: true, engine: engine) }
     }
     /// Eyes and mouths, for making them clearer.
@@ -66,6 +67,16 @@ extension Photo {
     /// Whether everything that was painted over is gone already.
     public func hasRemoved(_ r: Retouch) -> Bool { patchesReady(r) }
     public func hasRemoved(_ q: Retouch.Removal) -> Bool { maskLock.lock(); defer { maskLock.unlock() }; return patches[q.id]?.strokes == q.strokes }
+    /// Whether this place is healed in everything that is shown.
+    public func isHealed(_ q: Retouch.Removal, _ a: Adjustments) -> Bool {
+        guard hasRemoved(q) else { return false }
+        guard a.changesScene else { return true }
+        let key = SceneKey(a)
+        maskLock.lock(); defer { maskLock.unlock() }
+        return overs[q.id].map { $0.key == key && $0.strokes == q.strokes } ?? false
+    }
+    /// Does what every healing needs once: the photo at full size, and where people are.
+    public func readyToHeal(engine: Engine = .shared) { _ = try? full(engine: engine); scene(engine: engine)?.readyForPeople() }
     /// Painted areas that couldn't be filled, because too little is left around them.
     public func failed(_ r: Retouch) -> [UUID] { maskLock.lock(); defer { maskLock.unlock() }; return r.removals.map(\.id).filter(patchFailed.contains) }
     public func isPrepared(_ a: Adjustments, engine: Engine = .shared) -> Bool {

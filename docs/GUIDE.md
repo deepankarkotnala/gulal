@@ -19,6 +19,18 @@ Photery was called **Gulal** before version 1.1. When it starts for the first ti
 - While you flip through photos or move a slider, the check waits, so it never slows you down. **Stop** ends it; what is done is kept.
 - Series are found by the time in the file, the camera and the picture, so two cameras at one event don't get mixed up. Photos without a time, such as those sent by WhatsApp, aren't grouped.
 
+## Best faces
+
+Somebody always blinks. Select the shots of a group (2 to 12, taken one right after the other) and press **G**, or press it while picking, and Photery uses the similar shots by itself.
+
+It takes the shot in which most people look good as the main photo, and suggests a better face only for those who need one. One row for each person shows their face in every shot. Click another face, and the photo changes; the view goes closer, at full resolution, so that you can check it. **Hold to See Original** shows the main photo as it was.
+
+**Save as New Photo** writes a new file at full size next to the main one, with its camera data, edits and stars. The shots themselves are never changed. From a RAW, TIFF or PNG file comes a 16-bit TIFF, from the others a JPEG in the highest quality.
+
+How it goes together: the person and the wall behind them are two layers, because they don't move together from one shot to the next. The wall stays the main photo's own. Where the old head was in front of it, the other shots show what is behind. If that is somebody's shoulder, it is moved to where they are in the main photo. At the edge of the hair only the share of wall in each pixel is exchanged, so every hair stays. Below the chin a seam runs along the way where both shots look the same.
+
+A face with **!** belongs to somebody who sat or stood quite differently there, for example with an arm raised, or who had a hand in front of them. Photery never suggests these. You can still choose them, but look closely at the neck, the shoulders and the hands. Photos that show something else are left out.
+
 ## Keys
 
 | Key | Does | Key | Does |
@@ -27,9 +39,10 @@ Photery was called **Gulal** before version 1.1. When it starts for the first ti
 | P | Pick the best shots | 1 to 5, 0 | Stars, no stars |
 | ↑ ↓ | Previous, next look (while picking: series) | X | Reject, or take back |
 | C | Compare two at a time | K | Keep this, reject the rest of the series |
+| G | Best faces of a group photo | | |
 | Hold `\` | Show the original | ⇧⌘C, ⇧⌘V | Copy edits, paste to selected photos |
 | Z or double-click | Fit / 100% (while picking: the face) | ⌘U | Auto light |
-| E, M, B, R, T | Edit, masks, retouch, crop, text | ⌘E | Export |
+| E, M, H, B, R, T | Edit, masks, heal, retouch, crop, text | ⌘E | Export |
 | W | White balance picker | ⌘P | Print |
 | J | Show lost highlights and shadows | ⌘I | Import presets and LUTs |
 | O | Show the masked or painted area | | |
@@ -37,7 +50,9 @@ Photery was called **Gulal** before version 1.1. When it starts for the first ti
 | Y | Before and after side by side | ⌥⌘M | Match light and skin of the selection to this photo |
 | ⇧⌘L | Straighten automatically | ⇧⌘B | New black-and-white version |
 | ⇧⌘F | Fujifilm recipe | ⌥⌘F | Finish the selected photos |
-| L | Six looks side by side; 1 to 6 chooses one | F | Star the look, or take the star away |
+| L | Six looks side by side, first those that suit the photo; 1 to 6 chooses one | F | Star the look, or take the star away |
+| ⌥⌘I | Make ready for Instagram | ⌥⌘G | Gallery for the couple |
+| ⌥⌘A | Album pages | | |
 | ⇧⌘I | Import from a memory card | ⌥⌘P | Open in Printery |
 | Hold Space | Move the photo while painting | ⇧⌘S | Copy this photo's edits to the selection |
 
@@ -64,6 +79,14 @@ There is a tab for each kind of photo: **People**, **Places**, **Film** and **B&
 - The search goes through all tabs at once.
 - **Hide This Look** in the right-click menu takes a look off the list. The **+** menu brings back all hidden ones.
 - The **+** menu also imports presets and LUTs, builds a look from another photo, and opens a Fujifilm recipe.
+
+## Looks that suit a photo
+
+Click **For this photo** above the list (or press **L** on a photo without a look). Photery shows it in the six looks that suit it best, side by side; **↓** brings the next ones. Click one, or press its number.
+
+It tries every look on a tiny copy, in about a third of a second, and judges the result: skin has to stay skin, white walls white, light and shade must keep their detail, and the mood should fit what is in the photo. The six are always different from each other.
+
+It also learns: a look you leave on a photo counts for photos like it, so your taste for portraits and for night scenes is kept apart. This stays on your Mac. **+ › Forget What Photery Learned About Your Taste** starts afresh.
 
 ## Trying looks quickly
 
@@ -150,13 +173,17 @@ Press **Auto** next to *Noise* under **Detail**. Photery measures the noise of t
 - The network was trained with pairs of photos that were taken within a second of each other. How it was made is described in [scripts/noise-network](../scripts/noise-network/README.md).
 - At 100 everything goes, which can look too smooth on skin. 60 to 80 usually looks best.
 
-## Removing things
+## Healing
 
-Press **B**, choose **Remove**, and paint over the thing, a little beyond its edges and including its shadow. The gap is filled with what is around it: in about a second for small things, two or three for a whole person.
+Press **H** and click a pimple, or paint over anything that should go: a bright spot, a wire, a sign, a person in the background. It is gone in a moment; a large area takes a second or two.
 
-- Painting roughly over a person is enough: Photery takes in the whole person. A shadow, or something they hold, has to be painted as well.
-- Works best in front of sky, walls, plants, ground or fabric. What was hidden can only be guessed: furniture or a building behind someone isn't rebuilt.
-- Not right yet? Paint over the bad part again; it is filled anew together with the rest. Click the round arrow to bring the thing back.
+- **Paint roughly.** Of a pimple beside the rim of a pair of glasses, only the pimple goes. A spot next to a head goes too, and every hair stays. The faint glow around a spot is taken along, even if you miss it.
+- **It works on what you see.** A new sky, lens blur and masks come after the retouching, so a flaw can also be healed if only they show it. Change them later, and healed places follow.
+- **The brush keeps its size on screen.** Zoom in to work more exactly: point at a place and press **Z**.
+- **Something left?** Paint over the same place again. The second time, everything you paint over goes.
+- **Bring one back:** hold **Option** and click it. **⌘Z** takes back the last one.
+- **A whole person:** paint over them roughly, and Photery takes in all of them. A shadow, or something they hold, has to be painted as well.
+- What was hidden can only be guessed. Sky, walls, plants, ground, fabric and skin come out well; furniture or a building behind someone isn't rebuilt.
 
 ## Evening out a set
 
@@ -184,17 +211,17 @@ Edit one photo, select the others with it, and click **Match Light & Skin to Thi
 - Eyes, brows, lips, hair, beards, bindis, glasses and jewellery stay as they are. **O** shows in red what is smoothed.
 - Each face is treated by its own size, so a small face at the back isn't smoothed more than the one in front.
 - **Erase** takes part of a face, or a whole face, out again. **Smooth** adds a neck or an arm.
-- Copying edits to other photos, and presets saved under *My presets*, include this switch. Painting and spots stay on their photo.
+- Copying edits to other photos, and presets saved under **Mine**, include this switch. Painting and spots stay on their photo.
 - Very small faces, and small faces seen from the side, can be missed. Paint over those with **Smooth**.
 - Moles and freckles are softened too. To keep one, go over it with **Erase**.
-- **Remove pimples on every face** takes out small red marks and leaves moles, freckles, nose rings and bindis. The middle of the forehead is never touched, because of the bindi; use **Spots** there.
+- **Remove pimples on every face** takes out small red marks and leaves moles, freckles, nose rings and bindis. The middle of the forehead is never touched, because of the bindi; use **Heal** there.
 - **Lighten dark circles** moves the skin under the eyes towards the colour of the cheek below it. 40 to 60 looks natural.
 
 **By hand:**
 
 1. Press **B**, zoom in with **Z**, and paint over the skin with **Smooth**. Use a brush about as wide as a cheek; the size of the brush also tells Photery how large the face is.
 2. **Smoothing** calms blotches, **Even out redness** calms colour, **Keep texture** decides how much of the pores stays. They can be changed at any time.
-3. For a mole, a pimple or a stray hair choose **Spots**, make the circle slightly larger than the mark, and click it. Click the circle again to bring it back.
+3. For a mole, a pimple or a stray hair press **H** for **Heal** and click it.
 4. Hold `\` to compare with the original.
 
 ## Getting good prints
@@ -206,6 +233,40 @@ Edit one photo, select the others with it, and click **Match Light & Skin to Thi
 5. **Print…** opens the normal Mac print window. Choose the borderless paper size, the paper type and high quality there.
 6. For **Printery**, click the arrow next to **Print…** and choose **Open in Printery** (⌥⌘P). The selected photos open there at full size, with all edits. Copies are kept in *Pictures › Photery for Printery*.
 7. For a photo lab, use **Save File…**. The file has the exact paper size, is sharpened, and is in sRGB.
+
+## Instagram
+
+Click the arrow beside **Export…** and choose **Instagram…** (⌥⌘I).
+
+- **Shapes:** 3 : 4, 4 : 5, 1 : 1, 1.91 : 1, and 9 : 16 for stories, each in exactly the size Instagram shows. So it has nothing to make smaller, and the photo stays sharp.
+- **One wide photo across several slides:** choose the number of slides. Whoever swipes sees the photo go on without a break. Photery places it so that no cut goes through a face; drag it to change that. A photo of 26 megapixels is enough for 7 slides.
+- **Several photos in one post:** select them first. They all get the same shape, and each is placed by its faces.
+- **Fill** cuts off what doesn't fit. **White**, **Black** and **Blurred** keep the whole photo.
+- **AirDrop to iPhone…** sends the finished pictures to Photos on your iPhone, in the right order. **Save…** writes them to a folder.
+
+Collages and posts with several photos on a slide are made in Collagery: **Open in Collagery** in the same menu hands over the selected photos with their edits.
+
+## Gallery for the couple
+
+Select the photos to choose from (or none, for all that are shown and not rejected), click the arrow beside **Export…** and choose **Gallery for the Couple…** (⌥⌘G). Type the names, and **Create Gallery**. 300 photos take well under a minute.
+
+- **In the same Wi-Fi:** a QR code appears. The couple scans it with their phones, swipes through the photos and taps hearts, and you see them arrive. The photos go straight from the Mac to the phone, only while the window is open, and only to those who have the code. Two phones can choose at the same time.
+- **Anywhere else:** put the folder on a website and send the link. (An iPhone doesn't run a page from its Files app.) At the end the page writes a message for WhatsApp or email. Copy it, and click **Paste Message** or choose **File › Favourites from a Copied Message…**. Numbers typed by hand, like "3, 17, 20-22", work too.
+- **Take Over** selects the favourites in the filmstrip and gives them 5 stars if you like. ⌘Z takes the stars back.
+
+The page is in English or Hindi. It holds nothing from elsewhere: no fonts, no counting of visitors, and it asks search engines to stay away. Still, whoever has the link of a website can see the photos. They are 2048 pixels wide, without camera data or places; turn on your watermark in **Export…** to have it on every photo. The galleries are in Pictures › Photery Galleries, where you can delete them.
+
+## Album pages
+
+Select the photos (for example **Show › 5 stars**, then ⌘A), click the arrow beside **Print…** and choose **Album Pages…** (⌥⌘A). The album is laid out at once.
+
+- The photos follow the time they were taken. A long pause begins a new page, the best ones get more room or a page of their own, and of a series of similar shots only the best takes part.
+- Pages are cut to suit the shapes of the photos, so hardly anything is cropped, and nobody's head.
+- **Paper:** A4 for the Epson L8050, 8 × 10, squares, 12 × 18, and sheets with a fold in the middle for labs (8 × 24, 10 × 24, 12 × 36 inches). White, ivory or black.
+- **By hand:** drag a photo onto another one, and they change places. Click a page for **Another Layout**, for one photo more or less on it, or for a heading such as *Mehendi* or *हल्दी*. ⌘Z takes a step back.
+- **Out:** **Open in Printery**, or **Save** the pages as JPEG or as one PDF. Every photo is made to fit from its own full pixels at 300 dpi and sharpened for paper. A4 pages take about a second each.
+
+What you see is drawn by the same code as the printed page. An album you gave a name or changed is kept: **Earlier** opens it again, with the edits the photos have by then.
 
 ## ID and passport photos
 

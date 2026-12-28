@@ -23,7 +23,7 @@ public enum LUTSpace: String, Codable, CaseIterable, Sendable {
 
 public struct LUTError: LocalizedError {
     public let errorDescription: String?
-    init(_ s: String) { errorDescription = s }
+    public init(_ s: String) { errorDescription = s }
 }
 
 /// A 3D colour table. Red changes fastest, as in .cube files.

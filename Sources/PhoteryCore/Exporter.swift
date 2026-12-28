@@ -51,9 +51,6 @@ public struct ExportSettings: Codable, Equatable, Sendable {
     }
 
     public static var fullQuality: ExportSettings { ExportSettings() }
-    public static var instagram: ExportSettings {
-        var s = ExportSettings(); s.size = .longSide(1350); s.quality = 92; s.sharpening = .screen; return s
-    }
     public static var printLab: ExportSettings {
         var s = ExportSettings(); s.sharpening = .glossy; return s
     }
@@ -125,12 +122,13 @@ public final class Exporter: Sendable {
         return (sheet, CGRect(origin: CGPoint(x: ((sheet.width - inner.width) / 2).rounded(.down), y: ((sheet.height - inner.height) / 2).rounded(.down)), size: inner))
     }
 
-    /// The finished picture at its final pixel size. 8-bit results are dithered; 16-bit ones don't need it.
+    /// The finished picture at its final pixel size. `quick` works on the copy for the screen instead of the full photo.
+    /// 8-bit results are dithered; 16-bit ones don't need it.
     public func cgImage(_ photo: Photo, _ a: Adjustments, size: CGSize, space: OutputSpace = .srgb,
-                        sharpening: ExportSettings.Sharpening = .none, dpi: Int = 300, bits: Int = 8, alpha: Bool = false, watermark: Watermark? = nil, frame: (sheet: CGSize, photo: CGRect, dark: Bool)? = nil) throws -> CGImage {
-        photo.prepare(a, noise: true, engine: engine)
+                        sharpening: ExportSettings.Sharpening = .none, dpi: Int = 300, bits: Int = 8, alpha: Bool = false, watermark: Watermark? = nil, frame: (sheet: CGSize, photo: CGRect, dark: Bool)? = nil, quick: Bool = false) throws -> CGImage {
+        photo.prepare(a, noise: !quick, engine: engine)
         let pass = try Pass(engine.gpu), deep = bits == 16, keepAlpha = alpha && photo.hasAlpha
-        var (picture, small) = try engine.render(pass, photo, a, base: try photo.full(engine: engine))
+        var (picture, small) = try engine.render(pass, photo, a, base: quick ? photo.screen : try photo.full(engine: engine))
         picture = Engine.Picture(tex: try engine.resize(pass, picture.tex, to: size), region: CGRect(origin: .zero, size: size), size: size)
         // Paper softens a photo a little; this puts it back. The radius is a fixed distance on paper.
         switch sharpening {

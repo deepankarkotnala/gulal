@@ -102,6 +102,28 @@ extension AppModel {
         do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch { say(error.localizedDescription); return }
         runExport(to: folder, with: s) { [weak self] files in self?.hand(files) }
     }
+    /// Nil when Collagery isn't installed. It makes collages, scrapbook pages and posts from several photos.
+    static let collagery: URL? = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.github.deepankarkotnala.collagery")
+    /// Writes the selected photos with their edits and opens them in Collagery. They have to stay, because the collage goes on using them.
+    func openInCollagery() {
+        guard photo != nil, exportProgress == nil, let app = Self.collagery else { return }
+        let folder = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0].appendingPathComponent("Photery for Collagery", isDirectory: true)
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch { say(error.localizedDescription); return }
+        runExport(to: folder, with: ExportSettings()) { [weak self] files in
+            guard !files.isEmpty else { return }
+            NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, e in
+                let why = e?.localizedDescription
+                Task { @MainActor in self?.say(why ?? "\(files.count == 1 ? "The photo is" : "\(files.count) photos are") open in Collagery. The files are in Pictures › Photery for Collagery.") }
+            }
+        }
+    }
+    func startInstagram() {
+        guard photo != nil, post == nil else { return }
+        flush()
+        let list = selected.count > 1 ? items.filter { selected.contains($0.id) } : [current].compactMap { $0 }
+        guard list.count <= 60 else { say("Choose up to \(Slides.most) photos: more don't fit into one post."); return }
+        post = InstagramPost(self, list)
+    }
     func hand(_ files: [URL]) {
         guard let app = Self.printery, !files.isEmpty else { return }
         NSWorkspace.shared.open(files, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, e in

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photery guide: edit photos on a Mac, free</title>
-<meta name="description" content="How to pick the best shots, use Lightroom presets, blur the background, change the sky, retouch skin and print, with the free photo editor Photery.">
+<meta name="description" content="How to pick the best shots, fix group photos, heal spots, use Lightroom presets, blur the background, change the sky, lay out albums and print, with the free photo editor Photery.">
 <meta name="author" content="Deepankar Kotnala">
 <link rel="canonical" href="https://deepankarkotnala.github.io/photery/guide.html">
 <link rel="icon" href="images/icon.png">
-<meta property="og:type" content="article"><meta property="og:title" content="Photery guide: edit photos on a Mac, free"><meta property="og:description" content="How to pick the best shots, use Lightroom presets, blur the background, change the sky, retouch skin and print, with the free photo editor Photery."><meta property="og:url" content="https://deepankarkotnala.github.io/photery/guide.html"><meta property="og:image" content="https://deepankarkotnala.github.io/photery/images/social.jpg">
+<meta property="og:type" content="article"><meta property="og:title" content="Photery guide: edit photos on a Mac, free"><meta property="og:description" content="How to pick the best shots, fix group photos, heal spots, use Lightroom presets, blur the background, change the sky, lay out albums and print, with the free photo editor Photery."><meta property="og:url" content="https://deepankarkotnala.github.io/photery/guide.html"><meta property="og:image" content="https://deepankarkotnala.github.io/photery/images/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Photery guide: edit photos on a Mac, free", "description": "How to pick the best shots, use Lightroom presets, blur the background, change the sky, retouch skin and print, with the free photo editor Photery.", "url": "https://deepankarkotnala.github.io/photery/guide.html", "image": "https://deepankarkotnala.github.io/photery/images/social.jpg", "author": {"@type": "Person", "name": "Deepankar Kotnala", "url": "https://github.com/deepankarkotnala"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Photery guide: edit photos on a Mac, free", "description": "How to pick the best shots, fix group photos, heal spots, use Lightroom presets, blur the background, change the sky, lay out albums and print, with the free photo editor Photery.", "url": "https://deepankarkotnala.github.io/photery/guide.html", "image": "https://deepankarkotnala.github.io/photery/images/social.jpg", "author": {"@type": "Person", "name": "Deepankar Kotnala", "url": "https://github.com/deepankarkotnala"}}</script>
 <style>
 :root{color-scheme:dark;--a:#f07a9e;--bg:#141416;--panel:#1d1d20;--line:#2e2e33;--dim:#a9a9b2}
 *{box-sizing:border-box;margin:0}
@@ -59,6 +59,12 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <li>While you flip through photos or move a slider, the check waits, so it never slows you down. <strong>Stop</strong> ends it; what is done is kept.</li>
 <li>Series are found by the time in the file, the camera and the picture, so two cameras at one event don't get mixed up. Photos without a time, such as those sent by WhatsApp, aren't grouped.</li>
 </ul>
+<h2 id="best-faces">Best faces</h2>
+<p>Somebody always blinks. Select the shots of a group (2 to 12, taken one right after the other) and press <strong>G</strong>, or press it while picking, and Photery uses the similar shots by itself.</p>
+<p>It takes the shot in which most people look good as the main photo, and suggests a better face only for those who need one. One row for each person shows their face in every shot. Click another face, and the photo changes; the view goes closer, at full resolution, so that you can check it. <strong>Hold to See Original</strong> shows the main photo as it was.</p>
+<p><strong>Save as New Photo</strong> writes a new file at full size next to the main one, with its camera data, edits and stars. The shots themselves are never changed. From a RAW, TIFF or PNG file comes a 16-bit TIFF, from the others a JPEG in the highest quality.</p>
+<p>How it goes together: the person and the wall behind them are two layers, because they don't move together from one shot to the next. The wall stays the main photo's own. Where the old head was in front of it, the other shots show what is behind. If that is somebody's shoulder, it is moved to where they are in the main photo. At the edge of the hair only the share of wall in each pixel is exchanged, so every hair stays. Below the chin a seam runs along the way where both shots look the same.</p>
+<p>A face with <strong>!</strong> belongs to somebody who sat or stood quite differently there, for example with an arm raised, or who had a hand in front of them. Photery never suggests these. You can still choose them, but look closely at the neck, the shoulders and the hands. Photos that show something else are left out.</p>
 <h2 id="keys">Keys</h2>
 <table>
 <thead>
@@ -95,6 +101,12 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <td>Keep this, reject the rest of the series</td>
 </tr>
 <tr>
+<td>G</td>
+<td>Best faces of a group photo</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
 <td>Hold <code>\</code></td>
 <td>Show the original</td>
 <td>⇧⌘C, ⇧⌘V</td>
@@ -107,8 +119,8 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <td>Auto light</td>
 </tr>
 <tr>
-<td>E, M, B, R, T</td>
-<td>Edit, masks, retouch, crop, text</td>
+<td>E, M, H, B, R, T</td>
+<td>Edit, masks, heal, retouch, crop, text</td>
 <td>⌘E</td>
 <td>Export</td>
 </tr>
@@ -156,9 +168,21 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 </tr>
 <tr>
 <td>L</td>
-<td>Six looks side by side; 1 to 6 chooses one</td>
+<td>Six looks side by side, first those that suit the photo; 1 to 6 chooses one</td>
 <td>F</td>
 <td>Star the look, or take the star away</td>
+</tr>
+<tr>
+<td>⌥⌘I</td>
+<td>Make ready for Instagram</td>
+<td>⌥⌘G</td>
+<td>Gallery for the couple</td>
+</tr>
+<tr>
+<td>⌥⌘A</td>
+<td>Album pages</td>
+<td></td>
+<td></td>
 </tr>
 <tr>
 <td>⇧⌘I</td>
@@ -208,6 +232,10 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <li><strong>Hide This Look</strong> in the right-click menu takes a look off the list. The <strong>+</strong> menu brings back all hidden ones.</li>
 <li>The <strong>+</strong> menu also imports presets and LUTs, builds a look from another photo, and opens a Fujifilm recipe.</li>
 </ul>
+<h2 id="looks-that-suit-a-photo">Looks that suit a photo</h2>
+<p>Click <strong>For this photo</strong> above the list (or press <strong>L</strong> on a photo without a look). Photery shows it in the six looks that suit it best, side by side; <strong>↓</strong> brings the next ones. Click one, or press its number.</p>
+<p>It tries every look on a tiny copy, in about a third of a second, and judges the result: skin has to stay skin, white walls white, light and shade must keep their detail, and the mood should fit what is in the photo. The six are always different from each other.</p>
+<p>It also learns: a look you leave on a photo counts for photos like it, so your taste for portraits and for night scenes is kept apart. This stays on your Mac. <strong>+ › Forget What Photery Learned About Your Taste</strong> starts afresh.</p>
 <h2 id="trying-looks-quickly">Trying looks quickly</h2>
 <p>Click a look, then press <strong>↓</strong> and <strong>↑</strong>. The photo changes at every step, the list scrolls along, and ⌘Z takes back the whole tour at once. With several photos selected, all of them follow.</p>
 <ul>
@@ -286,12 +314,16 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <li>The network was trained with pairs of photos that were taken within a second of each other. How it was made is described in <a href="https://github.com/deepankarkotnala/photery/blob/main/\1">scripts/noise-network</a>.</li>
 <li>At 100 everything goes, which can look too smooth on skin. 60 to 80 usually looks best.</li>
 </ul>
-<h2 id="removing-things">Removing things</h2>
-<p>Press <strong>B</strong>, choose <strong>Remove</strong>, and paint over the thing, a little beyond its edges and including its shadow. The gap is filled with what is around it: in about a second for small things, two or three for a whole person.</p>
+<h2 id="healing">Healing</h2>
+<p>Press <strong>H</strong> and click a pimple, or paint over anything that should go: a bright spot, a wire, a sign, a person in the background. It is gone in a moment; a large area takes a second or two.</p>
 <ul>
-<li>Painting roughly over a person is enough: Photery takes in the whole person. A shadow, or something they hold, has to be painted as well.</li>
-<li>Works best in front of sky, walls, plants, ground or fabric. What was hidden can only be guessed: furniture or a building behind someone isn't rebuilt.</li>
-<li>Not right yet? Paint over the bad part again; it is filled anew together with the rest. Click the round arrow to bring the thing back.</li>
+<li><strong>Paint roughly.</strong> Of a pimple beside the rim of a pair of glasses, only the pimple goes. A spot next to a head goes too, and every hair stays. The faint glow around a spot is taken along, even if you miss it.</li>
+<li><strong>It works on what you see.</strong> A new sky, lens blur and masks come after the retouching, so a flaw can also be healed if only they show it. Change them later, and healed places follow.</li>
+<li><strong>The brush keeps its size on screen.</strong> Zoom in to work more exactly: point at a place and press <strong>Z</strong>.</li>
+<li><strong>Something left?</strong> Paint over the same place again. The second time, everything you paint over goes.</li>
+<li><strong>Bring one back:</strong> hold <strong>Option</strong> and click it. <strong>⌘Z</strong> takes back the last one.</li>
+<li><strong>A whole person:</strong> paint over them roughly, and Photery takes in all of them. A shadow, or something they hold, has to be painted as well.</li>
+<li>What was hidden can only be guessed. Sky, walls, plants, ground, fabric and skin come out well; furniture or a building behind someone isn't rebuilt.</li>
 </ul>
 <h2 id="evening-out-a-set">Evening out a set</h2>
 <p>Edit one photo, select the others with it, and click <strong>Match Light &amp; Skin to This</strong>. Every photo gets the same edits, and then its own correction of brightness and white balance.</p>
@@ -318,17 +350,17 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <li>Eyes, brows, lips, hair, beards, bindis, glasses and jewellery stay as they are. <strong>O</strong> shows in red what is smoothed.</li>
 <li>Each face is treated by its own size, so a small face at the back isn't smoothed more than the one in front.</li>
 <li><strong>Erase</strong> takes part of a face, or a whole face, out again. <strong>Smooth</strong> adds a neck or an arm.</li>
-<li>Copying edits to other photos, and presets saved under <em>My presets</em>, include this switch. Painting and spots stay on their photo.</li>
+<li>Copying edits to other photos, and presets saved under <strong>Mine</strong>, include this switch. Painting and spots stay on their photo.</li>
 <li>Very small faces, and small faces seen from the side, can be missed. Paint over those with <strong>Smooth</strong>.</li>
 <li>Moles and freckles are softened too. To keep one, go over it with <strong>Erase</strong>.</li>
-<li><strong>Remove pimples on every face</strong> takes out small red marks and leaves moles, freckles, nose rings and bindis. The middle of the forehead is never touched, because of the bindi; use <strong>Spots</strong> there.</li>
+<li><strong>Remove pimples on every face</strong> takes out small red marks and leaves moles, freckles, nose rings and bindis. The middle of the forehead is never touched, because of the bindi; use <strong>Heal</strong> there.</li>
 <li><strong>Lighten dark circles</strong> moves the skin under the eyes towards the colour of the cheek below it. 40 to 60 looks natural.</li>
 </ul>
 <p><strong>By hand:</strong></p>
 <ol>
 <li>Press <strong>B</strong>, zoom in with <strong>Z</strong>, and paint over the skin with <strong>Smooth</strong>. Use a brush about as wide as a cheek; the size of the brush also tells Photery how large the face is.</li>
 <li><strong>Smoothing</strong> calms blotches, <strong>Even out redness</strong> calms colour, <strong>Keep texture</strong> decides how much of the pores stays. They can be changed at any time.</li>
-<li>For a mole, a pimple or a stray hair choose <strong>Spots</strong>, make the circle slightly larger than the mark, and click it. Click the circle again to bring it back.</li>
+<li>For a mole, a pimple or a stray hair press <strong>H</strong> for <strong>Heal</strong> and click it.</li>
 <li>Hold <code>\</code> to compare with the original.</li>
 </ol>
 <h2 id="getting-good-prints">Getting good prints</h2>
@@ -341,6 +373,34 @@ article h1{font-size:2.3rem;max-width:none;margin:40px 0 10px}article h3{margin:
 <li>For <strong>Printery</strong>, click the arrow next to <strong>Print…</strong> and choose <strong>Open in Printery</strong> (⌥⌘P). The selected photos open there at full size, with all edits. Copies are kept in <em>Pictures › Photery for Printery</em>.</li>
 <li>For a photo lab, use <strong>Save File…</strong>. The file has the exact paper size, is sharpened, and is in sRGB.</li>
 </ol>
+<h2 id="instagram">Instagram</h2>
+<p>Click the arrow beside <strong>Export…</strong> and choose <strong>Instagram…</strong> (⌥⌘I).</p>
+<ul>
+<li><strong>Shapes:</strong> 3 : 4, 4 : 5, 1 : 1, 1.91 : 1, and 9 : 16 for stories, each in exactly the size Instagram shows. So it has nothing to make smaller, and the photo stays sharp.</li>
+<li><strong>One wide photo across several slides:</strong> choose the number of slides. Whoever swipes sees the photo go on without a break. Photery places it so that no cut goes through a face; drag it to change that. A photo of 26 megapixels is enough for 7 slides.</li>
+<li><strong>Several photos in one post:</strong> select them first. They all get the same shape, and each is placed by its faces.</li>
+<li><strong>Fill</strong> cuts off what doesn't fit. <strong>White</strong>, <strong>Black</strong> and <strong>Blurred</strong> keep the whole photo.</li>
+<li><strong>AirDrop to iPhone…</strong> sends the finished pictures to Photos on your iPhone, in the right order. <strong>Save…</strong> writes them to a folder.</li>
+</ul>
+<p>Collages and posts with several photos on a slide are made in Collagery: <strong>Open in Collagery</strong> in the same menu hands over the selected photos with their edits.</p>
+<h2 id="gallery-for-the-couple">Gallery for the couple</h2>
+<p>Select the photos to choose from (or none, for all that are shown and not rejected), click the arrow beside <strong>Export…</strong> and choose <strong>Gallery for the Couple…</strong> (⌥⌘G). Type the names, and <strong>Create Gallery</strong>. 300 photos take well under a minute.</p>
+<ul>
+<li><strong>In the same Wi-Fi:</strong> a QR code appears. The couple scans it with their phones, swipes through the photos and taps hearts, and you see them arrive. The photos go straight from the Mac to the phone, only while the window is open, and only to those who have the code. Two phones can choose at the same time.</li>
+<li><strong>Anywhere else:</strong> put the folder on a website and send the link. (An iPhone doesn't run a page from its Files app.) At the end the page writes a message for WhatsApp or email. Copy it, and click <strong>Paste Message</strong> or choose <strong>File › Favourites from a Copied Message…</strong>. Numbers typed by hand, like "3, 17, 20-22", work too.</li>
+<li><strong>Take Over</strong> selects the favourites in the filmstrip and gives them 5 stars if you like. ⌘Z takes the stars back.</li>
+</ul>
+<p>The page is in English or Hindi. It holds nothing from elsewhere: no fonts, no counting of visitors, and it asks search engines to stay away. Still, whoever has the link of a website can see the photos. They are 2048 pixels wide, without camera data or places; turn on your watermark in <strong>Export…</strong> to have it on every photo. The galleries are in Pictures › Photery Galleries, where you can delete them.</p>
+<h2 id="album-pages">Album pages</h2>
+<p>Select the photos (for example <strong>Show › 5 stars</strong>, then ⌘A), click the arrow beside <strong>Print…</strong> and choose <strong>Album Pages…</strong> (⌥⌘A). The album is laid out at once.</p>
+<ul>
+<li>The photos follow the time they were taken. A long pause begins a new page, the best ones get more room or a page of their own, and of a series of similar shots only the best takes part.</li>
+<li>Pages are cut to suit the shapes of the photos, so hardly anything is cropped, and nobody's head.</li>
+<li><strong>Paper:</strong> A4 for the Epson L8050, 8 × 10, squares, 12 × 18, and sheets with a fold in the middle for labs (8 × 24, 10 × 24, 12 × 36 inches). White, ivory or black.</li>
+<li><strong>By hand:</strong> drag a photo onto another one, and they change places. Click a page for <strong>Another Layout</strong>, for one photo more or less on it, or for a heading such as <em>Mehendi</em> or <em>हल्दी</em>. ⌘Z takes a step back.</li>
+<li><strong>Out:</strong> <strong>Open in Printery</strong>, or <strong>Save</strong> the pages as JPEG or as one PDF. Every photo is made to fit from its own full pixels at 300 dpi and sharpened for paper. A4 pages take about a second each.</li>
+</ul>
+<p>What you see is drawn by the same code as the printed page. An album you gave a name or changed is kept: <strong>Earlier</strong> opens it again, with the edits the photos have by then.</p>
 <h2 id="id-and-passport-photos">ID and passport photos</h2>
 <p><strong>File → ID and Passport Photos…</strong> has the sizes for Indian, UK and US passports, OCI, US and Schengen visas, the PAN card, and common forms.</p>
 <ol>

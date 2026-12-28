@@ -46,7 +46,7 @@ struct ExportSheet: View {
             HStack(spacing: 8) {
                 preset("Full quality", .fullQuality)
                 preset("Print", .printLab)
-                preset("Instagram", .instagram)
+                Button("Instagram…") { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { model.startInstagram() } }.buttonStyle(SmallButton()).help("Its shapes, one photo across several slides, and AirDrop to your iPhone")
                 preset("Master for editing", .master)
             }
             ScrollView { fields }.frame(maxHeight: 500).scrollBounceBehavior(.basedOnSize)

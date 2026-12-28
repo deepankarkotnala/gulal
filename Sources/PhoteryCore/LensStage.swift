@@ -140,6 +140,21 @@ enum LensKernels {
         float w = 1.0 - max(edge, max(smoothstep(0.93, 0.99, v.x), smoothstep(0.03, 0.15, v.x) * v.w)) * smoothstep(1.0 * px + 0.3, 4.0 * px + 0.7, r);
         // A lamp is far brighter than the photo could record. Only that lets it become a bright disc.
         float top = max(C.r, max(C.g, C.b)), lamp = smoothstep(0.80, 1.0, top) * smoothstep(1.5, 5.0, r);
+        if (lamp > 0.0) {
+            // It stands in something much darker. A white cloud or a wall in the sun doesn't, and must not begin to glow. At night, much may be lit around it.
+            float sum = 0.0, n = 0.0, night = smoothstep(4.0, 16.0, p.look.y);
+            for (int i = 0; i < 16; i++) {
+                float t = float(i) * 2.399963, q = r * (0.7 + 0.12 * float(i));
+                int2 to = at + int2(round(float2(cos(t), sin(t)) * q));
+                float3 k = max(fetch(src, to).rgb, 0.0);
+                // The sharp subject in front says nothing about it: the sky beside dark hair isn't a lamp.
+                float4 own = mapped(sharp, back(p.map, float2(to) + 0.5) * p.size.xy);
+                float m = max(k.r, max(k.g, k.b)), dim = (1.0 - smoothstep(0.65, 0.90, m)) * (1.0 - clamp(dot(enc(clamp(W2SRGB * fetch(guide, to).rgb, 0.0, 1.0)), own.rgb) + own.a, 0.0, 1.0));
+                sum += m * dim; n += dim;
+            }
+            // By day it is small, too: nearly everything around it is darker. The sky beside a tree isn't.
+            lamp *= mix(smoothstep(7.0, 11.0, n), 1.0, night) * (1.0 - smoothstep(mix(0.22, 0.60, night), mix(0.50, 1.10, night), n > 0.05 ? sum / n : 1.0 - 0.6 * night));
+        }
         float gain = clamp(0.42 * p.lens.z / max(v.z, 0.004), 1.0, p.look.y);
         C *= 1.0 + (gain - 1.0) * lamp;
         own.write(float4(C * w, w), gid);

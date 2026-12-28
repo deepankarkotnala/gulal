@@ -34,7 +34,7 @@ public final class Photo: @unchecked Sendable {
     var _skyInfo: SkyShape??
     var _lensMap: (key: Lens, map: LensMap?)?, _lensNoise: [Int: Float] = [:], _lensPicture: (key: LensKey, tex: Tex)?
     var _faceDetails: Tex??, _underEyes: Tex??, _pimples: [Retouch.Spot]?
-    var patches: [UUID: FillPatch] = [:], patchFailed: Set<UUID> = []
+    var patches: [UUID: FillPatch] = [:], patchFailed: Set<UUID> = [], overs: [UUID: (key: SceneKey, strokes: [Retouch.Stroke], patch: FillPatch?)] = [:]
     let noiseLock = NSRecursiveLock()
     var _noise: Tex?, noiseCopies: [Tex] = [], noiseFailed = false
     private let lock = NSLock()
@@ -170,6 +170,8 @@ public final class Photo: @unchecked Sendable {
         _full = f
         return f
     }
+    /// Another picture in place of the one in the file, for writing it out.
+    func replaceFull(_ t: Tex) { lock.lock(); _full = t; lock.unlock() }
     public var fullIfLoaded: Tex? { lock.lock(); defer { lock.unlock() }; return _full }
     /// The full-size picture takes 200 MB, and what is known about its noise as much again.
     public func releaseFull(noise: Bool = true) { lock.lock(); _full = nil; lock.unlock(); if noise { releaseNoise() } }

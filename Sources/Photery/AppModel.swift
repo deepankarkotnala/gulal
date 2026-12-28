@@ -4,8 +4,8 @@ import ImageIO
 import UniformTypeIdentifiers
 import PhoteryCore
 
-enum Tool: String, CaseIterable { case edit = "Edit", masks = "Masks", retouch = "Retouch", crop = "Crop", text = "Text" }
-enum BrushMode: String, CaseIterable { case remove = "Remove", smooth = "Smooth", spot = "Spots", erase = "Erase" }
+enum Tool: String, CaseIterable { case edit = "Edit", masks = "Masks", heal = "Heal", retouch = "Retouch", crop = "Crop", text = "Text" }
+enum BrushMode: String, CaseIterable { case smooth = "Smooth", erase = "Erase" }
 
 @MainActor @Observable
 final class PhotoItem: Identifiable {
@@ -59,7 +59,7 @@ final class AppModel {
     var message: String?
 
     var adj = Adjustments() { didSet { if adj != oldValue { adjustmentsChanged(from: oldValue) } } }
-    var tool = Tool.edit { didSet { if tool != oldValue { pickingWhite = false; pickingFocus = false; redraw() } } }
+    var tool = Tool.edit { didSet { if tool != oldValue { pickingWhite = false; pickingFocus = false; if tool == .heal { readyToHeal() }; redraw() } } }
 
     /// Choosing the best shots, with the photo large and the editing panels out of the way.
     var picking = false { didSet { if picking != oldValue { pickingChanged() } } }
@@ -117,12 +117,16 @@ final class AppModel {
     var brush = BrushMode.smooth
     /// Brush radius as a fraction of the photo's longer side.
     var brushSize = 0.02
-    var spotSize = 0.004
+    /// The healing brush, in points on the screen: it stays the same while the photo is zoomed.
+    var healSize = 16.0
+    /// The Option key is held: with the healing brush, a click then brings something back.
+    var optionDown = false
     var brushSoftness = 60.0
     var showMask = false { didSet { redraw() } }
     var brushAt: CGPoint?
     /// Something being painted over to make it disappear, until the mouse is let go.
     var draft: Retouch.Removal?
+    @ObservationIgnored var settling: Task<Void, Never>?
     /// Whether removed things are being filled right now.
     var filling = false
     /// Whether the noise of this photo is being worked out.
@@ -161,11 +165,26 @@ final class AppModel {
     var showFinish = false
     var showImport = false
     var showID = false
+    /// Putting the best face of everybody into one photo.
+    var faces: BestFaces?
+    /// Photos being made ready for Instagram.
+    var post: InstagramPost?
+    /// A gallery from which a couple chooses its favourites.
+    var galleryJob: GalleryJob?
+    /// Album pages being laid out.
+    var albumJob: AlbumJob?
     /// A memory card that was just plugged in.
     var card: URL?
     @ObservationIgnored var cardWatch: NSObjectProtocol?
     /// Six looks next to each other, in place of the photo.
     var wall: LookWall?
+    /// The looks that suit the current photo, the best one first.
+    var suitedLooks: [String] = []
+    @ObservationIgnored var suitedFor: (photo: URL, edits: Adjustments)?
+    @ObservationIgnored var suitedTask: Task<Void, Never>?
+    var taste = Storage.loadTaste()
+    /// The look the photo had when it was opened.
+    @ObservationIgnored var lookAtFirst: String?
     var findingSky = false
     /// The versions of the current photo. The edits of the active one are in `adj`.
     var versions = Versions()
@@ -518,7 +537,7 @@ final class AppModel {
         saving.async { catalog.store(list) }
     }
     /// Everything is on disk when this returns.
-    func finish() { flush(); checkQueue.cancelAllOperations(); saveChecks(); saving.sync {} }
+    func finish() { learnTaste(); flush(); checkQueue.cancelAllOperations(); saveChecks(); saving.sync {} }
     /// Groups similar shots again. At most one run at a time; while photos are being checked, about once a second.
     private func findSeries() {
         guard seriesTask == nil else { seriesStale = true; return }
@@ -578,10 +597,39 @@ final class AppModel {
         findSeries()
     }
 
+    /// Adds photos to the end of the filmstrip without showing them.
+    func include(_ urls: [URL]) {
+        var seen = Set(items.map(\.url))
+        let new = urls.filter { seen.insert($0).inserted }.map(PhotoItem.init)
+        items += new; rememberSession(); learn(new)
+    }
+    /// Puts a photo that was just made into the filmstrip, right after the one it comes from, with the same edits and stars, and shows it.
+    /// `changed` are the parts that look different: what was repaired there by hand belongs to the old picture.
+    func insert(_ url: URL, madeFrom source: URL, brighter stops: Double, changed: [CGRect]) async {
+        let old = byURL[source], key = await Task.detached(priority: .userInitiated) { Photo.fingerprint(url) }.value
+        guard let key else { say("The new photo couldn't be read."); return }
+        var a = (source == currentID ? adj : old?.key.flatMap(Storage.loadEdits)) ?? Adjustments()
+        a.exposure += stops
+        func inside(_ x: Float, _ y: Float) -> Bool { changed.contains { $0.contains(CGPoint(x: CGFloat(x), y: CGFloat(y))) } }
+        a.retouch.spots.removeAll { inside($0.x, $0.y) }
+        a.retouch.removals.removeAll { r in let p = r.strokes.flatMap { s in stride(from: 0, to: s.points.count - 1, by: 2).map { inside(s.points[$0], s.points[$0 + 1]) } }; return p.filter { $0 }.count * 2 > p.count }
+        if !a.isUntouched { do { try Storage.saveEdits(a, key) } catch { say("The edits couldn't be saved: \(error.localizedDescription)") } }
+        let item = PhotoItem(url: url)
+        item.key = key; item.isEdited = !a.isUntouched
+        items.insert(item, at: items.firstIndex { $0.url == source }.map { $0 + 1 } ?? items.count)
+        if let m = old?.mark, m > 0 { item.mark = m; let catalog = catalog; saving.async { catalog.mark([key: m]) } }
+        if place(item) == nil { filter = .all }
+        rememberSession()
+        learn([item])
+        show(url)
+        say("Saved as “\(url.lastPathComponent)”.")
+    }
+
     func show(_ url: URL) {
         guard let item = byURL[url] else { return }
         spreadNow()
         if currentID == url && photo?.url == url { selected = [url]; isOpening = false; return }
+        learnTaste()
         flush()
         giveWay()
         currentID = url
@@ -621,6 +669,7 @@ final class AppModel {
                 undoStack = []; redoStack = []; canUndo = false; canRedo = false
                 versions = key.flatMap(Storage.loadVersions) ?? Versions()
                 setQuietly(key.flatMap(Storage.loadEdits) ?? Adjustments())
+                lookAtFirst = adj.look?.id
                 refreshStats(delay: 0); refreshLookThumbs(delay: 0)
             }
             redraw()
@@ -667,6 +716,7 @@ final class AppModel {
     private func afterChange(lookOnly: Bool) {
         current?.isEdited = !adj.isUntouched
         refreshStats(delay: 0.05)
+        settleSoon()
         if !lookOnly { refreshLookThumbs(delay: 0.5) }
         scheduleSave()
     }
@@ -866,7 +916,7 @@ final class AppModel {
     // MARK: Masks
 
     /// Whether dragging on the photo paints.
-    var paints: Bool { tool == .retouch || tool == .masks && maskIndex != nil && !shapes }
+    var paints: Bool { tool == .retouch || tool == .heal || tool == .masks && maskIndex != nil && !shapes }
     /// Whether dragging on the photo places a gradient.
     var shapes: Bool { tool == .masks && !paintsShape && maskIndex.map { adj.masks[$0].kind.isGradient } == true }
     var maskIndex: Int? { adj.masks.firstIndex { $0.id == selectedMask } }
@@ -993,7 +1043,7 @@ final class AppModel {
         return CGPoint(x: r.minX + q.x * r.width, y: r.minY + q.y * r.height)
     }
     func brushDown(_ p: CGPoint, erase: Bool) {
-        guard let photo, let q = onPhoto(p) else { return }
+        guard photo != nil, let q = onPhoto(p) else { return }
         brushAt = p
         if tool == .masks {
             guard let i = maskIndex else { return }
@@ -1003,18 +1053,9 @@ final class AppModel {
             adj.masks[i].strokes.append(.init(points: [Float(q.x), Float(q.y)], radius: Float(brushSize), softness: Float(brushSoftness / 100), erases: erase != maskErases))
             return
         }
-        if brush == .remove && !erase {
-            // Clicking the mark of something that was removed brings it back.
-            if let hit = adj.retouch.removals.last(where: { let c = place(of: $0); return hypot(c.x - p.x, c.y - p.y) < 13 }) { newUndoStep(); adj.retouch.removals.removeAll { $0.id == hit.id }; return }
-            draft = Retouch.Removal(strokes: [.init(points: [Float(q.x), Float(q.y)], radius: Float(brushSize), softness: 0, erases: false)])
-            return
-        }
-        if brush == .spot && !erase {
-            newUndoStep()
-            // Clicking a removed spot brings it back.
-            if let hit = adj.retouch.spots.last(where: { let c = place(of: $0); return hypot(c.x - p.x, c.y - p.y) < max(onScreen(Double($0.radius)), 6) }) { adj.retouch.spots.removeAll { $0.id == hit.id }; return }
-            guard q.x >= 0, q.x <= 1, q.y >= 0, q.y <= 1 else { return }
-            adj.retouch.spots.append(engine.spot(photo, x: q.x, y: q.y, radius: spotSize))
+        if tool == .heal {
+            if erase { bringBack(at: p); return }
+            draft = Retouch.Removal(strokes: [.init(points: [Float(q.x), Float(q.y)], radius: Float(healRadius), softness: 0, erases: false)])
             return
         }
         newUndoStep()
@@ -1026,7 +1067,7 @@ final class AppModel {
         if draft != nil {
             guard let photo, let q = onPhoto(p), let last = draft?.strokes[0].points.suffix(2), last.count == 2 else { return }
             let a = Array(last), d = hypot((q.x - Double(a[0])) * photo.size.width, (q.y - Double(a[1])) * photo.size.height) / max(photo.size.width, photo.size.height)
-            if d > brushSize * 0.12 { draft!.strokes[0].points += [Float(q.x), Float(q.y)] }
+            if d > healRadius * 0.12 { draft!.strokes[0].points += [Float(q.x), Float(q.y)] }
             return
         }
         let mask = tool == .masks ? maskIndex : nil
@@ -1037,7 +1078,7 @@ final class AppModel {
         if let m = mask { adj.masks[m].strokes[adj.masks[m].strokes.count - 1].points += [Float(q.x), Float(q.y)] } else { adj.retouch.strokes[adj.retouch.strokes.count - 1].points += [Float(q.x), Float(q.y)] }
     }
     func brushUp() { if let d = draft { draft = nil; remove(d) }; painting = false; newUndoStep() }
-    func resizeBrush(_ k: Double) { if brush == .spot && tool == .retouch { spotSize = min(max(spotSize * k, 0.001), 0.05) } else { brushSize = min(max(brushSize * k, 0.002), 0.15) } }
+    func resizeBrush(_ k: Double) { if tool == .heal { healSize = min(max(healSize * k, 3), 120) } else { brushSize = min(max(brushSize * k, 0.002), 0.15) } }
 
     func store(_ cg: CGImage, for item: PhotoItem, _ key: String) {
         setThumb(cg, item)

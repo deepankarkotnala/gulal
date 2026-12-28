@@ -68,7 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Single-key shortcuts, ignored while typing.
     @MainActor private func installKeys(_ m: AppModel) {
         func typing(_ e: NSEvent) -> Bool { (e.window ?? NSApp.keyWindow)?.firstResponder is NSText }
-        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { e in
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { e in
+            if e.type == .flagsChanged { let o = e.modifierFlags.contains(.option); if m.optionDown != o { m.optionDown = o }; return e }
             if e.type == .keyDown, e.charactersIgnoringModifiers == "a", e.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command, !typing(e), e.window?.attachedSheet == nil, e.window?.sheetParent == nil {
                 m.selectAll(); return nil
             }
@@ -105,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case "0", "1", "2", "3", "4", "5": m.mark(Int(key!)!); return nil
                 case "x": m.reject(); return nil
                 case "c": m.startDuel(); return nil
+                case "g": m.startBestFaces(); return nil
                 case "p" where m.items.count > 1: m.picking = true; return nil
                 case "k" where m.picking: m.keepOnlyThis(); return nil
                 default: break
@@ -121,11 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             switch key {
             case "\\": if !e.isARepeat { m.showBefore = down }
-            case "z" where down: m.toggleZoom()
+            case "z" where down: m.toggleZoom(at: m.paints ? m.brushAt : nil)
             case "e" where down: m.use(.edit)
             case "r" where down: m.use(m.tool == .crop ? .edit : .crop)
             case "t" where down: m.use(.text)
             case "b" where down: m.use(m.tool == .retouch ? .edit : .retouch)
+            case "h" where down: m.use(m.tool == .heal ? .edit : .heal)
             case "m" where down: m.use(m.tool == .masks ? .edit : .masks)
             case "o" where down && m.tool == .retouch: m.showMask.toggle()
             case "o" where down && m.tool == .masks: m.showMaskArea.toggle()
@@ -161,6 +164,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MenuCommands: Commands {
     @Bindable var model: AppModel
     private var typing: Bool { NSApp.keyWindow?.firstResponder is NSText }
+    /// While another window lies over the photo, undo must not change the photo behind it.
+    private var covered: Bool { NSApp.keyWindow?.sheetParent != nil || NSApp.mainWindow?.attachedSheet != nil }
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("Open Photos…") { model.chooseFiles() }.keyboardShortcut("o")
@@ -171,6 +176,11 @@ struct MenuCommands: Commands {
             Divider()
             Button("Export…") { model.showExport = true }.keyboardShortcut("e").disabled(!model.hasPhoto)
             if AppModel.printery != nil { Button("Open in Printery") { model.openInPrintery() }.keyboardShortcut("p", modifiers: [.command, .option]).disabled(!model.hasPhoto) }
+            Button("Instagram…") { model.startInstagram() }.keyboardShortcut("i", modifiers: [.command, .option]).disabled(!model.hasPhoto)
+            Button("Gallery for the Couple…") { model.startGallery() }.keyboardShortcut("g", modifiers: [.command, .option]).disabled(!model.hasPhoto)
+            Button("Favourites from a Copied Message…") { model.readFavourites() }
+            if AppModel.collagery != nil { Button("Open in Collagery") { model.openInCollagery() }.disabled(!model.hasPhoto) }
+            Button("Album Pages…") { model.startAlbum() }.keyboardShortcut("a", modifiers: [.command, .option]).disabled(!model.hasPhoto)
             Button("ID and Passport Photos…") { model.showID = true }.disabled(!model.hasPhoto)
             Divider()
             Button("Remove from Filmstrip") { model.removeSelected() }.keyboardShortcut(.delete).disabled(model.items.isEmpty)
@@ -178,8 +188,8 @@ struct MenuCommands: Commands {
         CommandGroup(replacing: .printItem) { Button("Print…") { model.showPrint = true }.keyboardShortcut("p").disabled(!model.hasPhoto) }
         CommandGroup(replacing: .undoRedo) {
             // While a text field is active, undo belongs to the typing in it.
-            Button("Undo") { if typing { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else { model.undo() } }.keyboardShortcut("z")
-            Button("Redo") { if typing { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else { model.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
+            Button("Undo") { if typing { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) } else if !covered { model.undo() } }.keyboardShortcut("z")
+            Button("Redo") { if typing { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) } else if !covered { model.redo() } }.keyboardShortcut("z", modifiers: [.command, .shift])
         }
         CommandMenu("Photo") {
             Button("Auto Light") { model.auto() }.keyboardShortcut("u")
@@ -203,6 +213,7 @@ struct MenuCommands: Commands {
         CommandMenu("Pick") {
             Button(model.picking ? "Back to Editing  (E)" : "Pick the Best Shots  (P)") { model.picking.toggle() }.disabled(model.items.count < 2)
             Button("Compare Side by Side  (C)") { model.startDuel() }.disabled(model.items.count < 2)
+            Button("Best Faces for a Group Photo…  (G)") { model.startBestFaces() }.disabled(model.items.count < 2)
             Divider()
             ForEach((1..<6).reversed(), id: \.self) { n in Button("\(String(repeating: "★", count: n))  (\(n))") { model.mark(n) } }
             Button("No Rating  (0)") { model.mark(0) }
@@ -250,6 +261,10 @@ struct RootView: View {
         .sheet(isPresented: $model.showFinish) { FinishSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(isPresented: $model.showImport) { ImportSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(isPresented: $model.showID) { IDPhotoSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
+        .sheet(item: $model.albumJob) { AlbumSheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
+        .sheet(item: $model.galleryJob) { GallerySheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
+        .sheet(item: $model.post) { InstagramSheet(model: model, post: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
+        .sheet(item: $model.faces) { BestFacesSheet(model: model, job: $0).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .sheet(isPresented: $model.showPrint) { PrintSheet(model: model).preferredColorScheme(.dark).presentationBackground(Theme.panel) }
         .alert("Save preset", isPresented: $model.askPresetName) {
             TextField("Name", text: $presetName)
@@ -293,11 +308,20 @@ struct RootView: View {
                     Button("Print…") { model.showPrint = true }.buttonStyle(SmallButton())
                     Menu {
                         if AppModel.printery != nil { Button("Open in Printery") { model.openInPrintery() } }
+                        Button("Album Pages…") { model.startAlbum() }
                         Button("ID and Passport Photos…") { model.showID = true }
                     } label: { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)) }
                         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(width: 18, height: 26).background(Theme.raised, in: RoundedRectangle(cornerRadius: 6)).fixedSize().help("More ways to print").accessibilityLabel("More ways to print")
                 }.padding(.leading, 6)
-                Button(model.selected.count > 1 ? "Export \(model.selected.count)…" : "Export…") { model.showExport = true }.buttonStyle(SmallButton(prominent: true))
+                HStack(spacing: 1) {
+                    Button(model.selected.count > 1 ? "Export \(model.selected.count)…" : "Export…") { model.showExport = true }.buttonStyle(SmallButton(prominent: true))
+                    Menu {
+                        Button("Instagram…") { model.startInstagram() }
+                        Button("Gallery for the Couple…") { model.startGallery() }
+                        if AppModel.collagery != nil { Button("Open in Collagery") { model.openInCollagery() } }
+                    } label: { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.white) }
+                        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).frame(width: 18, height: 26).background(Theme.accent, in: RoundedRectangle(cornerRadius: 6)).fixedSize().help("More ways to share").accessibilityLabel("More ways to share")
+                }
                 }.disabled(model.duel != nil)
             }.disabled(!model.hasPhoto)
         }
@@ -353,12 +377,13 @@ struct RootView: View {
     private var rightPanel: some View {
         VStack(spacing: 0) {
             HistogramView(data: model.histogram).frame(height: 84).background(Color(white: 0.11)).padding(.horizontal, 14).padding(.top, 10)
-            Segments(options: Tool.allCases.map { ($0, $0.rawValue) }, selection: $model.tool).padding(.horizontal, 14).padding(.vertical, 10)
+            Segments(options: Tool.allCases.map { ($0, $0.rawValue) }, selection: $model.tool, tight: true).padding(.horizontal, 14).padding(.vertical, 10)
                 .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             Group {
                 switch model.tool {
                 case .edit: EditPanel(model: model)
                 case .crop: CropPanel(model: model)
+                case .heal: HealPanel(model: model)
                 case .retouch: RetouchPanel(model: model)
                 case .masks: MaskPanel(model: model)
                 case .text: TextPanel(model: model)
@@ -385,6 +410,20 @@ private enum OldName {
 /// Lets a script drive the app for checks: PHOTERY_SCRIPT="wait 2;look sindoor;tool text;shot /tmp/a.png;quit".
 /// Does nothing unless that variable is set.
 enum Automation {
+    @MainActor private static func albumState(_ j: AlbumJob, _ t: Date) {
+        print(String(format: "ALBUM %.1f s", Date().timeIntervalSince(t)), j.album.pictures.count, "photos on", j.album.pages.count, "pages:", j.album.pages.map { $0.isTitle ? "T" : "\($0.photos.count)" }.joined(separator: " "), "left out", j.similar); fflush(stdout)
+    }
+    @MainActor private static func faceState(_ m: AppModel) {
+        defer { fflush(stdout) }
+        guard let f = m.faces else { print("FACES none", m.message ?? "-"); return }
+        // o: eyes open, x: closed, -: not found; !: doesn't fit, ~: fits fairly well, ?: not known yet
+        let rows = f.people.map { p in "\(p.id):" + p.looks.enumerated().map { n, l -> String in
+            guard let l else { return "-" }
+            let fit = f.matches[SIMD2(p.id, n)]
+            return (l.closed ? "x" : "o") + (n == f.main ? "" : fit == nil ? "?" : fit == .no ? "!" : fit == .close ? "~" : "")
+        }.joined() }
+        print("FACES", f.shots.count, "photos, main", f.main, "people", rows.joined(separator: " "), "choice", f.choice.sorted { $0.key < $1.key }.map { "\($0.key)<\($0.value)" }, f.status.text, f.problem ?? "")
+    }
     @MainActor static func run(_ m: AppModel) {
         let env = ProcessInfo.processInfo.environment
         guard let script = env["PHOTERY_SCRIPT"] else { return }
@@ -425,6 +464,27 @@ enum Automation {
                     while m.isChecking { try? await Task.sleep(for: .milliseconds(50)) }
                     print(String(format: "CHECK %d photos in %.1f s", m.items.filter { $0.check != nil }.count, Date().timeIntervalSince(t))); fflush(stdout)
                 case "compare": m.startDuel()
+                case "instagram": m.startInstagram(); while let p = m.post, p.problem == nil, !p.isReady { try? await Task.sleep(for: .milliseconds(20)) }; if let p = m.post { print("POST", p.entries.count, "photos,", p.slides.count, "slides", p.slides.shape.rawValue, p.slides.ground.rawValue, "place", p.entries.map { String(format: "%.2f %.2f x%.2f", $0.place.x, $0.place.y, $0.place.zoom) }, "faces", p.entries.map(\.faces.count), "crossed", p.crossed, "most", p.most); fflush(stdout) }
+                case "post":                // shape, number of slides, ground, margin
+                    let w = arg.split(separator: ",").map(String.init); if let p = m.post { var s = p.slides; s.shape = Slides.Shape(rawValue: w[0]) ?? s.shape; if w.count > 1 { s.count = Int(w[1]) ?? 1 }; if w.count > 2 { s.ground = Slides.Ground(rawValue: w[2]) ?? .fill }; if w.count > 3 { s.margin = Double(w[3]) ?? 0 }; p.slides = s; print("POST", p.slides.count, "crossed", p.crossed, p.entries.first.map { "\($0.place)" } ?? ""); fflush(stdout) }
+                case "post-write": let t = Date(); if let p = m.post { let r = await p.write(to: URL(fileURLWithPath: arg)); m.post = nil; print(String(format: "WRITTEN in %.1f s", Date().timeIntervalSince(t)), (try? r.get().map(\.lastPathComponent)) ?? "\(r)"); fflush(stdout) }
+                case "gallery": m.startGallery(); while let j = m.galleryJob, j.shown == 0 { try? await Task.sleep(for: .milliseconds(30)) }; print("GALLERY", m.galleryJob?.count ?? 0, "photos", m.message ?? "-"); fflush(stdout)
+                case "gallery-names": let n = arg.split(separator: "|").map(String.init); m.galleryJob?.gallery.title = n[0]; if n.count > 1 { m.galleryJob?.gallery.line = n[1] }
+                case "gallery-make": let t = Date(); await m.galleryJob?.make(); while let j = m.galleryJob, j.address == nil, j.note == nil { try? await Task.sleep(for: .milliseconds(30)) }; print(String(format: "MADE in %.1f s", Date().timeIntervalSince(t)), m.galleryJob?.address?.absoluteString ?? "-", m.galleryJob?.note ?? ""); fflush(stdout)
+                case "gallery-read": m.galleryJob?.read(arg.replacingOccurrences(of: "\\n", with: "\n")); print("READ", m.galleryJob?.gallery.favourites ?? [], m.galleryJob?.note ?? "-"); fflush(stdout)
+                case "gallery-hearts": print("HEARTS", m.galleryJob?.gallery.hearts ?? [:]); fflush(stdout)
+                case "gallery-take": if let g = m.galleryJob?.gallery { m.galleryJob = nil; m.take(g, stars: true); print("TAKEN", m.selected.map(\.lastPathComponent).sorted(), "stars", m.items.filter { $0.mark == 5 }.count, m.message ?? "-"); fflush(stdout) }
+                case "album": let t = Date(); m.startAlbum(); if let j = m.albumJob { print(String(format: "ALBUM laid out in %.2f s", Date().timeIntervalSince(t))); while j.loaded < j.album.pictures.count { try? await Task.sleep(for: .milliseconds(30)) }; albumState(j, t) } else { print("ALBUM none", m.message ?? "-") }; fflush(stdout)
+                case "album-set":           // for example title=A & B;paper=12 × 36 in, folded;amount=many;ground=ivory (with | between them)
+                    if let j = m.albumJob { for kv in arg.split(separator: "|") { let w = kv.split(separator: "=", maxSplits: 1).map(String.init); j.set { a in switch w[0] { case "title": a.title = w[1]; case "line": a.line = w[1]; case "font": a.font = w[1]; case "paper": a.paper = Album.Paper.all.first { $0.name == w[1] } ?? a.paper; case "amount": a.amount = Album.Amount(rawValue: w[1]) ?? a.amount; case "ground": a.ground = Album.Ground(rawValue: w[1]) ?? a.ground; case "margin": a.margin = Double(w[1]) ?? 12; case "gap": a.gap = Double(w[1]) ?? 3; case "heading": let h = w[1].split(separator: ",", maxSplits: 1).map(String.init); a.pages[Int(h[0])!].heading = h[1]; default: break } } }; albumState(j, Date()) }
+                case "album-page": if let j = m.albumJob, let n = Int(arg) { j.selected = j.album.pages[n].id }
+                case "album-write": let t = Date(); if let j = m.albumJob { let w = arg.split(separator: "|").map(String.init), r = await j.write(w[0] == "pdf" ? .pdf : .pages, to: URL(fileURLWithPath: w[1]), name: "Album"); print(String(format: "PAGES in %.1f s", Date().timeIntervalSince(t)), (try? r.get().map(\.lastPathComponent)) ?? "\(r)"); fflush(stdout) }
+                case "faces": m.startBestFaces(); while let f = m.faces, f.problem == nil, f.group == nil || f.isSearching || f.isDrawing { try? await Task.sleep(for: .milliseconds(20)) }; faceState(m)
+                case "faces-main": if let f = m.faces { await f.use(main: Int(arg) ?? 0); while f.isDrawing { try? await Task.sleep(for: .milliseconds(20)) } }; faceState(m)
+                case "faces-choose": let n = arg.split(separator: ",").compactMap { Int($0) }; m.faces?.choose(n[0], from: n[1]); while m.faces?.isDrawing == true { try? await Task.sleep(for: .milliseconds(20)) }; faceState(m)
+                case "faces-look": m.faces?.look(at: Int(arg)); while m.faces?.isDrawing == true { try? await Task.sleep(for: .milliseconds(20)) }
+                case "faces-save": let t = Date(); if let f = m.faces, await f.save(m) { m.faces = nil }; print(String(format: "SAVED in %.1f s", Date().timeIntervalSince(t)), m.message ?? "-", m.current?.url.lastPathComponent ?? "-", "stars", m.current?.mark ?? 0, "place", (m.current.flatMap(m.place) ?? -1) + 1, "of", m.items.count); fflush(stdout)
+                case "select-first": m.selected = Set(m.shown.prefix(Int(arg) ?? 2).map(\.id))
                 case "menu": print("MENU", m.filterMenu().items.map { $0.isSeparatorItem ? "|" : "\($0.title)\($0.badge.map { " [\($0.stringValue ?? "\($0.itemCount)")]" } ?? "")\($0.isEnabled ? "" : " off")\($0.state == .on ? " ✓" : "")" }.joined(separator: "; ")); fflush(stdout)
                 case "better": if arg == "both" { m.chooseBoth() } else { m.choose(left: arg == "left") }
                 case "end": m.endDuel(rejecting: arg == "reject")
@@ -477,6 +537,7 @@ enum Automation {
                 case "tab": m.lookTab = LookTab(rawValue: arg) ?? .people
                 case "hide": if let e = m.allLookSections.lazy.flatMap(\.entries).first(where: { $0.name == arg }) { m.hideLook(e) }
                 case "show-hidden": m.showHidden()
+                case "suited": let t = Date(); m.showSuited(); while m.suitedLooks.isEmpty, Date().timeIntervalSince(t) < 8 { try? await Task.sleep(for: .milliseconds(5)) }; print(String(format: "SUITED after %.2f s:", Date().timeIntervalSince(t)), m.wallLooks(LookWall(group: AppModel.suited)).prefix(6).map(\.name).joined(separator: ", "), "| learned from", m.taste.choices.count); fflush(stdout)
                 case "wall": if let n = Int(arg) { m.chooseFromWall(n - 1) } else if arg == "next" { m.turnWall(1) } else if arg == "back" { m.turnWall(-1) } else { m.toggleWall() }; print("WALL", m.wall.map { "\($0.group) \($0.page + 1): " + m.wallLooks($0).dropFirst($0.page * 6).prefix(6).map(\.name).joined(separator: ", ") } ?? "closed"); fflush(stdout)
                 case "sheet": m.showFinish = arg == "finish"; m.showImport = arg == "import"; m.showID = arg == "id"
                 case "printery": m.openInPrintery(); while m.exportProgress != nil { try? await Task.sleep(for: .milliseconds(30)) }; try? await Task.sleep(for: .seconds(1.5)); print("MESSAGE", m.message ?? "-"); fflush(stdout)
@@ -542,7 +603,10 @@ enum Automation {
                 case "sync": m.syncSelection()
                 case "masks": print("MASKS", m.adj.masks.map { "\($0.kind.rawValue) ev \($0.exposure) faces \($0.faces.map { $0.sorted() } ?? []) strokes \($0.strokes.count)" }, "area", m.showMaskArea, "faces", m.facePictures.count, "msg", m.message ?? "-"); fflush(stdout)
                 case "brush": m.brush = BrushMode(rawValue: arg) ?? .smooth
-                case "brush-size": m.brushSize = Double(arg) ?? 0.02; m.spotSize = m.brushSize
+                case "brush-size": m.brushSize = Double(arg) ?? 0.02
+                case "heal-size": m.healSize = Double(arg) ?? 16
+                case "option": m.optionDown = arg == "on"
+                case "heals": print("HEALS", m.adj.retouch.removals.map { "\($0.strokes.count) strokes" }, "settled", m.photo?.isSettled(m.adj) ?? false, "filling", m.filling, "msg", m.message ?? "-"); fflush(stdout)
                 case "edits": for i in m.items { print("EDIT", i.url.lastPathComponent, i.isEdited, i.key.flatMap(Storage.loadEdits)?.look?.id.prefix(8) ?? "-", i.key.flatMap(Storage.loadEdits)?.masks.map { "\($0.kind.rawValue)\($0.exposure)" }.joined(separator: "+") ?? "") }; fflush(stdout)
                 case "run-export": m.runExport(to: URL(fileURLWithPath: arg))
                 case "crop":
@@ -552,6 +616,13 @@ enum Automation {
                     guard let ph = m.photo else { break }
                     do { let (cg, inches) = try PrintLayout.render(ph, m.adj, paper: Paper.all[0], border: 0.15, fill: true, matte: false, dpi: 720); try PrintLayout.write(cg, inches: inches, to: URL(fileURLWithPath: arg)); print("PRINT", cg.width, cg.height) }
                     catch { print("PRINT failed", error) }
+                case "paint":                 // with the mouse over places in the photo, as fractions: "paint 0.35,0.23 0.37,0.24"
+                    guard let photo = m.photo, let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let c = canvas(in: w) else { break }
+                    let at = arg.split(separator: " ").map { q in let k = q.split(separator: ",").compactMap { Double($0) }, p = c.convert(m.onCanvas(CGPoint(x: k[0], y: k[1]), photo), to: nil); return CGPoint(x: p.x, y: w.frame.height - p.y) }
+                    await stroke(at)
+                    let t = Date()
+                    while m.filling || m.photo.map({ !$0.hasRemoved(m.adj.retouch) }) ?? false || Date().timeIntervalSince(t) < 0.03 { try? await Task.sleep(for: .milliseconds(5)); if Date().timeIntervalSince(t) > 20 { break } }
+                    print(String(format: "PAINTED, done after %.0f ms", Date().timeIntervalSince(t) * 1000)); fflush(stdout)
                 case "drag", "click", "double":       // window points, top-left origin
                     let n = arg.split(separator: ",").compactMap { Double($0) }
                     await mouse(CGPoint(x: n[0], y: n[1]), n.count > 2 ? CGPoint(x: n[2], y: n[3]) : nil, clicks: p[0] == "double" ? 2 : 1)
@@ -656,6 +727,21 @@ enum Automation {
     @MainActor private static func filmMenu() -> LiveMenu.Menu? {
         func find(_ v: NSView) -> LiveMenu.Menu? { v as? LiveMenu.Menu ?? v.subviews.lazy.compactMap(find).first }
         return NSApp.windows.first(where: \.isVisible)?.contentView.flatMap(find)
+    }
+    @MainActor private static func canvas(in w: NSWindow) -> PhotoView? { func find(_ v: NSView) -> PhotoView? { v as? PhotoView ?? v.subviews.lazy.compactMap(find).first }; return w.contentView.flatMap(find) }
+    /// The mouse pressed at the first place, moved along all others, and let go.
+    @MainActor private static func stroke(_ p: [CGPoint]) async {
+        guard let w = NSApp.windows.first(where: { $0.isVisible && $0.sheetParent == nil }), let a = p.first else { return }
+        serial += 1
+        func send(_ t: NSEvent.EventType, _ q: CGPoint) async {
+            if let e = NSEvent.mouseEvent(with: t, location: CGPoint(x: q.x, y: w.frame.height - q.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: serial, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1) { NSApp.postEvent(e, atStart: false) }
+            try? await Task.sleep(for: .milliseconds(12))
+        }
+        await send(.leftMouseDown, a)
+        for (n, q) in p.enumerated().dropFirst() { let b = p[n - 1]; for i in 1...5 { let f = CGFloat(i) / 5; await send(.leftMouseDragged, CGPoint(x: b.x + (q.x - b.x) * f, y: b.y + (q.y - b.y) * f)) } }
+        if let s = midDrag { midDrag = nil; try? await Task.sleep(for: .milliseconds(300)); shoot(s); try? await Task.sleep(for: .milliseconds(120)); shoot(s) }
+        await send(.leftMouseUp, p.last!)
+        try? await Task.sleep(for: .milliseconds(20))
     }
     @MainActor private static var serial = 1000
     @MainActor private static var direct = false, midDrag: String?

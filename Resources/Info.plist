@@ -2,31 +2,58 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Photery</string>
-  <key>CFBundleDisplayName</key><string>Photery</string>
-  <key>CFBundleIdentifier</key><string>io.github.deepankarkotnala.photery</string>
-  <key>CFBundleExecutable</key><string>Photery</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.2</string>
-  <key>CFBundleVersion</key><string>3</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <!-- macOS otherwise keeps every large block that was freed: after some editing, more than 1 GB. -->
-  <key>LSEnvironment</key><dict><key>MallocLargeCache</key><string>0</string></dict>
-  <key>NSDesktopFolderUsageDescription</key><string>Photery opens the photos you choose.</string>
-  <key>NSDocumentsFolderUsageDescription</key><string>Photery opens the photos you choose.</string>
-  <key>NSDownloadsFolderUsageDescription</key><string>Photery opens the photos you choose.</string>
-  <key>NSRemovableVolumesUsageDescription</key><string>Photery opens photos from your memory card.</string>
-  <key>CFBundleDocumentTypes</key>
-  <array>
-    <dict>
-      <key>CFBundleTypeName</key><string>Photo</string>
-      <key>CFBundleTypeRole</key><string>Editor</string>
-      <key>LSHandlerRank</key><string>Alternate</string>
-      <key>LSItemContentTypes</key><array><string>public.image</string><string>public.camera-raw-image</string></array>
-    </dict>
-  </array>
+	<key>CFBundleDisplayName</key>
+	<string>Photery</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Photo</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+				<string>public.camera-raw-image</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>Photery</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.deepankarkotnala.photery</string>
+	<key>CFBundleName</key>
+	<string>Photery</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.6.1</string>
+	<key>CFBundleVersion</key>
+	<string>8</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.photography</string>
+	<key>LSEnvironment</key>
+	<dict>
+		<key>MallocLargeCache</key>
+		<string>0</string>
+	</dict>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Photery opens the photos you choose.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Photery opens the photos you choose.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Photery opens the photos you choose.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Photery shows a gallery to phones in your Wi-Fi while its window is open.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Photery opens photos from your memory card.</string>
 </dict>
 </plist>

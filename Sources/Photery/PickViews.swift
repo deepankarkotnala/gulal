@@ -128,10 +128,12 @@ struct PhotoBar: View {
         else if model.picking {
             let c = model.current, others = c.map { i in model.series(of: i).filter { $0 !== i && $0.mark == 0 }.count } ?? 0
             KeyButton(title: n > 1 ? "Compare \(n)" : "Compare", key: "C") { model.startDuel() }.help("Two shots side by side. Keep the better one until one is left")
+            if model.facesFrom.count > 1, n > 1 || (c?.check?.faces.count ?? 0) > 1 { KeyButton(title: "Best Faces", key: "G") { model.startBestFaces() }.help("Takes everybody from the shot in which they look best, and puts them into one photo") }
             if others > 0 { KeyButton(title: "Keep This, Reject \(others)", key: "K") { model.keepOnlyThis() }.help("Rejects the other similar shots that have no stars, and goes on to the next series") }
             IconButton(symbol: "keyboard", help: "Keys for picking", active: showKeys) { showKeys.toggle() }.popover(isPresented: $showKeys, arrowEdge: .top) { PickKeys(model: model) }
         } else if n > 1 {
             action("Finish…") { model.showFinish = true }.disabled(model.finishing != nil).help("Light, noise, straightening and faces for all selected photos, each measured by itself")
+            if n <= GroupShot.most { action("Best Faces…") { model.startBestFaces() }.help("For several shots of the same group: takes everybody from the one in which they look best (G)") }
             action("Match Light & Skin to This") { model.matchSelection() }.disabled(model.matching != nil).help("Gives the selected photos this photo's edits, then evens out brightness and skin colour photo by photo")
             action("Copy Edits to All \(n)") { model.syncSelection() }.help("Gives the selected photos exactly this photo's edits")
             action("Select Only This") { model.selected = Set([model.currentID].compactMap { $0 }) }
@@ -166,7 +168,7 @@ final class ActionItem: NSMenuItem {
 struct PickKeys: View {
     @Bindable var model: AppModel
     private let keys = [("← →", "Previous, next photo"), ("↑ ↓", "Previous, next series"), ("1 – 5", "Stars; 0 takes them away"), ("X", "Reject; again to take back"), ("K", "Keep this, reject the similar ones"),
-                        ("C", "Compare two at a time"), ("Z", "Zoom to the face and back"), ("⌘Z", "Take back a rating"), ("E", "Edit this photo")]
+                        ("C", "Compare two at a time"), ("G", "Best faces of a group"), ("Z", "Zoom to the face and back"), ("⌘Z", "Take back a rating"), ("E", "Edit this photo")]
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             ForEach(keys, id: \.0) { k in HStack(spacing: 12) { Text(k.0).fontWeight(.semibold).frame(width: 44, alignment: .leading); Text(k.1).foregroundStyle(Theme.dim) } }

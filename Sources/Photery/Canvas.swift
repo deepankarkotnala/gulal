@@ -288,16 +288,10 @@ struct BrushOverlay: View {
     let model: AppModel
     var body: some View {
         ZStack(alignment: .topLeading) {
-            let spots = model.tool == .retouch && model.brush == .spot, erases = model.tool == .masks ? model.maskErases : model.brush == .erase
-            if spots {
-                ForEach(model.adj.retouch.spots) { s in
-                    let c = model.place(of: s), r = max(model.onScreen(Double(s.radius)), 4)
-                    Circle().stroke(.white.opacity(0.7), lineWidth: 1).frame(width: r * 2, height: r * 2).offset(x: c.x - r, y: c.y - r)
-                }
-            }
-            if model.tool == .retouch, model.brush == .remove || model.draft != nil {
-                // What is being painted, and what is still being filled.
-                let waiting = (model.filling ? model.adj.retouch.removals.filter { !(model.photo?.hasRemoved($0) ?? true) } : []) + [model.draft].compactMap { $0 }
+            let heals = model.tool == .heal, erases = heals ? model.optionDown : model.tool == .masks ? model.maskErases : model.brush == .erase
+            if heals {
+                // What is being painted, and what is still being worked out.
+                let waiting = (model.filling ? model.adj.retouch.removals.filter { !(model.photo?.isHealed($0, model.adj) ?? true) } : []) + [model.draft].compactMap { $0 }
                 Canvas { g, _ in
                     guard let photo = model.photo else { return }
                     g.opacity = 0.5
@@ -309,7 +303,12 @@ struct BrushOverlay: View {
                         } }
                     }
                 }
-                if model.brush == .remove {
+                // While Option is held: everything that can be brought back.
+                if model.optionDown {
+                    ForEach(model.adj.retouch.spots) { s in
+                        let c = model.place(of: s), r = max(model.onScreen(Double(s.radius)), 8)
+                        Circle().stroke(.white.opacity(0.8), lineWidth: 1.5).frame(width: r * 2, height: r * 2).offset(x: c.x - r, y: c.y - r)
+                    }
                     ForEach(model.adj.retouch.removals) { r in
                         let c = model.place(of: r)
                         Image(systemName: "arrow.uturn.backward").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.white).frame(width: 20, height: 20)
@@ -318,7 +317,7 @@ struct BrushOverlay: View {
                 }
             }
             if let p = model.brushAt {
-                let r = max(model.onScreen(spots ? model.spotSize : model.brushSize), 2)
+                let r = heals ? model.healSize : max(model.onScreen(model.brushSize), 2)
                 // White with a dark edge, so it shows on any skin and any background.
                 Circle().stroke(.black.opacity(0.5), lineWidth: 3).overlay(Circle().stroke(.white, style: StrokeStyle(lineWidth: 1.2, dash: erases ? [4, 3] : [])))
                     .frame(width: r * 2, height: r * 2).offset(x: p.x - r, y: p.y - r)

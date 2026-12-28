@@ -142,13 +142,6 @@ final class Library {
         presets = (try? JSONDecoder().decode([Preset].self, from: Data(contentsOf: presetFile))) ?? []
         lightroom = (try? JSONDecoder().decode([LightroomPreset].self, from: Data(contentsOf: lightroomFile))) ?? []
         recipes = (try? JSONDecoder().decode([OwnRecipe].self, from: Data(contentsOf: recipeFile))) ?? []
-        // Two groups have had other names until version 1.1. They keep their place, and stay folded or open.
-        for (old, new) in [("Fujifilm style", "Camera film"), ("Snapseed film", "Film codes")] {
-            let d = UserDefaults.standard
-            if let o = d.object(forKey: "looks.\(old)"), d.object(forKey: "looks.\(new)") == nil { d.set(o, forKey: "looks.\(new)") }
-            groupOrder = groupOrder.map { $0 == old ? new : $0 }
-            if let l = order.removeValue(forKey: old) { order[new] = l }
-        }
         notes = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: noteFile))) ?? [:]
         skies = (try? JSONDecoder().decode([OwnSky].self, from: Data(contentsOf: Storage.folder("Skies").appendingPathComponent("library.json")))) ?? []
         Engine.shared.skyProvider = { id in let f = Storage.skyFile(id); return FileManager.default.fileExists(atPath: f.path) ? f : nil }

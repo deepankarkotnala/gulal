@@ -56,6 +56,8 @@ public final class Engine: @unchecked Sendable {
         decoder = CIContext(mtlDevice: gpu.device, options: [.workingColorSpace: workingSpace, .workingFormat: CIFormat.RGBAf, .cacheIntermediates: false, .name: "decoder"])
     }
 
+    /// How far a picture is worked out: the photo without noise and flaws; with its new sky, lens and masks; or everything.
+    enum Stage { case cleaned, composed, finished }
     /// Part of a finished picture. `region` says which part, inside a picture of `size` pixels.
     struct Picture { var tex: Tex; var region: CGRect; var size: CGSize }
 
@@ -321,7 +323,8 @@ public final class Engine: @unchecked Sendable {
     /// Also returns a tiny version of the whole picture, for measuring colours.
     /// - overlay: a mask to show in red instead of applying it.
     /// - wait: whether to stop for masks that haven't been worked out yet. The screen doesn't; it draws again later.
-    func render(_ pass: Pass, _ photo: Photo, _ own: Adjustments, base: Tex, region: CGRect? = nil, overlay: UUID? = nil, wait: Bool = true) throws -> (picture: Picture, small: Tex) {
+    /// - until: stops early, for healing in the picture as it is by then.
+    func render(_ pass: Pass, _ photo: Photo, _ own: Adjustments, base: Tex, region: CGRect? = nil, overlay: UUID? = nil, wait: Bool = true, until: Stage = .finished) throws -> (picture: Picture, small: Tex) {
         let preset = own.look.flatMap { $0.id.hasPrefix("lr-") && $0.strength > 0 ? presetProvider($0.id) : nil }, strength = (own.look?.strength ?? 0) / 100
         let a = preset?.merged(into: own, strength: strength, photo: photo) ?? own
         let scale = Double(base.width) / Double(photo.size.width)             // pixels here per pixel in the full photo
@@ -366,8 +369,9 @@ public final class Engine: @unchecked Sendable {
             let strength4 = SIMD4<Float>(Float(a.noiseLuminance / 100), Float(a.noiseColor / 100), 0, 0)
             let noise = a.reducesNoise && !photo.isMini(base) ? photo.noise(for: base.size, wait: false, engine: self) : nil
             if let noise { t = try pass.make("cleanMix", t.width, t.height, [t, place(pass, noise, a.geometry, at)], strength4) }
-            if !a.retouch.removals.isEmpty, !photo.isMini(base) {
-                t = try lay(pass, t, a.retouch.removals.compactMap { photo.patch(for: $0, wait: wait, engine: self) }, map: Engine.sourceMap(base.size, a.geometry).from(at.minX, at.minY), base: base.size, photo: photo.size, clean: noise == nil ? .zero : strength4)
+            // The tiny copy shows what has been removed too, but nobody waits for it there.
+            if !a.retouch.removals.isEmpty {
+                t = try lay(pass, t, a.retouch.removals.compactMap { photo.patch(for: $0, among: a.retouch.removals, wait: wait && !photo.isMini(base), engine: self) }, map: Engine.sourceMap(base.size, a.geometry).from(at.minX, at.minY), base: base.size, photo: photo.size, clean: noise == nil ? .zero : strength4)
             }
             if wait, a.retouch.brightensFaces, faces { _ = photo.faceDetails(wait: true, engine: self); if a.retouch.circles > 0 { _ = photo.underEyes(wait: true, engine: self) } }
             if !a.retouch.isEmpty {
@@ -381,7 +385,13 @@ public final class Engine: @unchecked Sendable {
             }
             if a.defringe > 0 { t = try pass.make("defringe", t.width, t.height, [t], SIMD4<Float>(Float(a.defringe / 100), Float(max(1, scale * 2.4)), 0, 0)) }
         }
+        if until == .cleaned { return (Picture(tex: t, region: area, size: frame.size), t) }
         t = try masked(t, guide: guide, job, base: base.size, at: at, lens: !photo.isMini(base), kept: kept != nil) { if let key { photo.keep(lens: $0, key) } }
+        if until == .composed { return (Picture(tex: t, region: area, size: frame.size), t) }
+        // Things that were painted over are healed once more in the finished scene: a new sky or a lens may bring them back, or only show them.
+        if !photo.isMini(base), a.changesScene, !a.retouch.removals.isEmpty {
+            t = try lay(pass, t, a.retouch.removals.compactMap { photo.over(for: $0, a, wait: wait, engine: self) }, map: Engine.sourceMap(base.size, a.geometry).from(at.minX, at.minY), base: base.size, photo: photo.size)
+        }
         let recipe = try prepare(pass, photo, a, texture: base.width < photo.screen.width ? base : photo.screen, whole: whole)
         t = try apply(pass, recipe, to: t, at: at.origin, of: whole_)
 

@@ -35,27 +35,17 @@ struct RetouchPanel: View {
                 Toggle("Remove pimples on every face", isOn: Binding(get: { r.pimples }, set: { model.setPimples($0) })).toggleStyle(.checkbox).font(.system(size: 12)).help("Small red spots only. Moles, freckles, bindis and jewellery stay")
                 Theme.line.frame(height: 1)
                 Segments(options: BrushMode.allCases.map { ($0, $0.rawValue) }, selection: $model.brush)
-                Text(["Paint over something to make it disappear, a little beyond its edges. For a person, a rough stroke is enough. Click the round arrow to bring it back.",
-                      "Paint over skin to even it out. Pores stay sharp, and lips, eyes and hair are protected.",
-                      "Click a spot, mole or stray hair to replace it with the skin beside it. Click its circle to bring it back.",
+                Text(["Paint over skin to even it out. Pores stay sharp, and lips, eyes and hair are protected.",
                       "Paint to take the smoothing away again, on faces too. Holding Option does the same with the Smooth brush."][BrushMode.allCases.firstIndex(of: model.brush)!])
                     .font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                if model.brush == .spot {
-                    ValueSlider(title: "Spot size", value: Binding(get: { model.spotSize * 1000 }, set: { model.spotSize = $0 / 1000 }), range: 1...50, rest: 4, decimals: 1, signed: false)
-                } else {
-                    ValueSlider(title: "Brush size", value: Binding(get: { model.brushSize * 1000 }, set: { model.brushSize = $0 / 1000 }), range: 2...150, rest: 20, decimals: 0, signed: false)
-                    if model.brush != .remove { ValueSlider(title: "Soft edge", value: $model.brushSoftness, range: 0...100, rest: 60, signed: false) }
+                ValueSlider(title: "Brush size", value: Binding(get: { model.brushSize * 1000 }, set: { model.brushSize = $0 / 1000 }), range: 2...150, rest: 20, decimals: 0, signed: false)
+                ValueSlider(title: "Soft edge", value: $model.brushSoftness, range: 0...100, rest: 60, signed: false)
+                Toggle("Show smoothed skin (O)", isOn: $model.showMask).toggleStyle(.checkbox).font(.system(size: 12))
+                Button("Clear Painting") { model.newUndoStep(); model.adj.retouch.strokes = [] }.buttonStyle(SmallButton()).disabled(r.strokes.isEmpty)
+                HStack(spacing: 8) {
+                    Text("Single pimples, spots or things:").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                    Button("Heal") { model.tool = .heal }.buttonStyle(SmallButton()).help("The healing brush (H)")
                 }
-                if model.brush == .remove {
-                    HStack {
-                        Button("Bring Everything Back") { model.newUndoStep(); model.adj.retouch.removals = [] }.buttonStyle(SmallButton()).disabled(r.removals.isEmpty)
-                        if model.filling { ProgressView().controlSize(.small) }
-                    }
-                } else { Toggle("Show smoothed skin (O)", isOn: $model.showMask).toggleStyle(.checkbox).font(.system(size: 12)) }
-                if model.brush != .remove { HStack(spacing: 8) {
-                    Button("Clear Painting") { model.newUndoStep(); model.adj.retouch.strokes = [] }.buttonStyle(SmallButton()).disabled(r.strokes.isEmpty)
-                    Button("Clear Spots") { model.newUndoStep(); model.adj.retouch.spots = [] }.buttonStyle(SmallButton()).disabled(r.spots.isEmpty)
-                } }
                 Text("Zoom in with Z or a pinch. Hold Space and drag to move around. [ and ] change the brush size. Hold \\ to compare.").font(.system(size: 11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }.padding(14)
         }

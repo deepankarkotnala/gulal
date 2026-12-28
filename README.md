@@ -29,23 +29,29 @@ No subscription, no account, no upload. Everything, including the automatic mask
 | | |
 |---|---|
 | **From the card to the album** | Imports a memory card with a verified second copy, groups similar shots, suggests the best of each, and points out closed eyes and missed focus |
+| **Best faces** | One group photo in which everybody looks good. Each person is taken from the shot where their eyes are open, and put into the main photo at full resolution |
 | **RAW and everything else** | Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, DNG/ProRAW and every other RAW macOS knows, plus JPEG, HEIC, PNG, TIFF, WebP and AVIF |
 | **Light and colour** | Exposure, highlights, shadows, curves, colour mixer, colour grading, skin tone, clarity, texture, dehaze and more |
 | **Lens blur** | Makes a photo look as if it was taken at ƒ/1.4 or ƒ/1.2: the blur grows with distance, and lights become discs |
 | **New sky** | Puts a blue, golden or pink sky, or one from your own photos, in place of a white one |
-| **148 looks** | For people, places, film and black & white, with the twelve best of each in front. See six side by side, star your favourites, hide the rest, or copy a Fujifilm recipe from the web |
+| **148 looks** | For people, places, film and black & white, with the twelve best of each in front. **For this photo** shows the six that suit it best and learns your taste. Star your favourites, hide the rest, or copy a Fujifilm recipe from the web |
 | **Your Lightroom presets** | Imports `.xmp`, `.lrtemplate`, mobile `.dng` and `.zip` packs. Also `.cube` and `.3dl` LUTs |
 | **Match a photo** | Pick any picture whose colours you like, and Photery builds a look from it |
 | **Automatic masks** | Sky, faces, skin, people and background in one click, plus gradients, circles and a brush |
 | **Skin retouching** | Smooths every face at once and keeps the pores; removes pimples, lightens dark circles, brightens eyes, whitens teeth |
-| **Remove things** | Paint roughly over a person or an object, and it is filled in |
+| **Heal** | Click a pimple, or paint over a spot, a wire or a whole person, and it is gone. Hair, glasses and edges beside it stay |
 | **Noise reduction** | A neural network on the Neural Engine |
 | **Whole shoots** | **Finish** gives every photo its own light, noise reduction and straightening. Or even out light and skin colour across a set |
+| **Instagram** | All its shapes, or one wide photo across several slides. No cut goes through a face |
+| **Gallery for the couple** | A web page on which clients tap a heart on the photos they love, on their own phones. Photery takes the favourites over. No upload needed in the same Wi-Fi |
+| **Album pages** | Lays out pages for printing by itself, from A4 to folded 12 × 36 inch sheets, as JPEG or PDF |
 | **ID and passport photos** | Cut to size, checked against the rules, several on one sheet |
 | **Text** | Couple names, dates and signatures, with Hindi fonts included |
 | **Print and export** | Paper preview, watermark, borders; JPEG, 10-bit HEIC, 16-bit TIFF and PNG in sRGB, Display P3 or Adobe RGB. **Open in Printery** hands photos to the [printing app](https://github.com/deepankarkotnala/printery) |
 
 ![Six looks side by side on one photo](docs/images/six-looks.jpg)
+
+![Album pages, laid out automatically](docs/images/album.jpg)
 
 ![The sky, found automatically and shown in red](docs/images/masks.jpg)
 
@@ -81,7 +87,7 @@ Only do this for apps you trust. All of Photery's code is here to read, each rel
 | Lightroom presets | Yes, [closely but not identically](docs/GUIDE.md#lightroom-presets-how-close-they-get) | Yes | Yes, in Camera Raw |
 | Automatic sky and people masks | Yes | Yes | Yes |
 | Skin retouching, object removal | Yes | Yes | Yes |
-| Albums, cloud sync, mobile apps | No | Yes | Partly |
+| Albums for sorting photos, cloud sync, mobile apps | No | Yes | Partly |
 | Layers, compositing, generative fill | No | No | Yes |
 
 Need layers? [GIMP](https://www.gimp.org) and [Krita](https://krita.org) are free. Need Linux or Windows today? Have a look at [darktable](https://www.darktable.org) and [RawTherapee](https://www.rawtherapee.com).
@@ -90,7 +96,7 @@ Need layers? [GIMP](https://www.gimp.org) and [Krita](https://krita.org) are fre
 
 - [x] Mac app for Apple Silicon
 - [ ] Notarised download that opens without extra steps
-- [ ] Albums
+- [ ] Albums for sorting photos
 - [ ] **Windows version.** Planned, not started. The engine is written for Apple's Metal, so this is a big piece of work, and help is very welcome
 
 Missing something? [Open an issue](https://github.com/deepankarkotnala/photery/issues).

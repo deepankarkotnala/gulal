@@ -1,12 +1,25 @@
 import SwiftUI
 import PhoteryCore
 
+extension Storage {
+    static func save(_ t: Taste) { try? JSONEncoder().encode(t).write(to: root.appendingPathComponent("taste.json"), options: .atomic) }
+    static func loadTaste() -> Taste { (try? Data(contentsOf: root.appendingPathComponent("taste.json"))).flatMap { try? JSONDecoder().decode(Taste.self, from: $0) } ?? Taste() }
+}
+
 /// Which six looks are shown next to each other.
 struct LookWall: Equatable { var group: String, page = 0 }
 
 extension AppModel {
     static let onWall = 6
-    private var wallGroups: [LookSection] { lookSections.filter { $0.entries.contains { $0.preset == nil } } }
+    static let suited = "For this photo"
+    private var wallGroups: [LookSection] {
+        let list = lookSections.filter { $0.entries.contains { $0.preset == nil } }
+        guard lookSearch.isEmpty else { return list }
+        // The looks that suit this photo come first. While they are being found, their page is empty for a moment.
+        var known: [String: LookEntry] = [:]
+        if !suitedLooks.isEmpty { for s in allLookSections { for e in s.entries where e.preset == nil { known[e.unique] = e } } }
+        return [LookSection(title: Self.suited, entries: suitedLooks.compactMap { known[$0] })] + list
+    }
     func wallLooks(_ w: LookWall) -> [LookEntry] { wallGroups.first { $0.title == w.group }?.entries.filter { $0.preset == nil } ?? [] }
     var wallTitles: [String] { wallGroups.map(\.title) }
 
@@ -15,11 +28,49 @@ extension AppModel {
         if wall != nil { wall = nil; return }
         guard photo != nil, !picking else { return }
         use(.edit)
-        let all = wallGroups
+        findSuited()
+        guard adj.look != nil else { wall = LookWall(group: lookSearch.isEmpty ? Self.suited : wallGroups.first?.title ?? Self.suited); return }
+        let all = wallGroups.filter { $0.title != Self.suited }
         if let s = all.first(where: { s in s.entries.contains { s.key($0) == lookCursor && isOn($0.selection) } }) ?? all.first(where: { $0.entries.contains { isOn($0.selection) } }), let i = s.entries.filter({ $0.preset == nil }).firstIndex(where: { isOn($0.selection) }) {
             wall = LookWall(group: s.title, page: i / Self.onWall)
         } else if let s = all.first { wall = LookWall(group: s.title) } else { flash("There are no looks here to show side by side") }
     }
+    /// Opens with the six looks that suit the photo best.
+    func showSuited() {
+        guard photo != nil, !picking else { return }
+        lookSearch = ""; use(.edit); findSuited(); wall = LookWall(group: Self.suited)
+    }
+    /// Tries all looks on a tiny copy of the photo. Takes about a quarter of a second, in the background.
+    private func findSuited() {
+        guard let photo, let item = current else { return }
+        var plain = adj; plain.look = nil; plain.texts = []
+        guard suitedFor?.photo != photo.url || suitedFor?.edits != plain else { return }
+        suitedFor = (photo.url, plain); suitedLooks = []; suitedTask?.cancel()
+        var seen: Set<String> = []
+        let list = allLookSections.filter { $0.title != LookSection.favourites }.flatMap { s in s.entries.compactMap { e in e.preset == nil && seen.insert(e.unique).inserted ? LookAdvisor.Candidate(id: e.unique, group: s.title, selection: e.selection) : nil } }
+        let faces = shownFaces(item, plain.geometry), taste = taste
+        suitedTask = Task {
+            let found = await Task.detached(priority: .userInitiated) { LookAdvisor.suggest(photo, plain, faces: faces, from: list, taste: taste) }.value
+            if !Task.isCancelled, currentID == photo.url { suitedLooks = found ?? [] }
+        }
+    }
+    /// Where faces are in the photo as it is cropped and turned.
+    func shownFaces(_ i: PhotoItem, _ g: Geometry) -> [CGRect] {
+        guard let c = i.check, let s = photo?.size else { return [] }
+        return c.faces.map { f in let p = Engine.shownPoint(CGPoint(x: f.box.minX, y: f.box.minY), s, g), q = Engine.shownPoint(CGPoint(x: f.box.maxX, y: f.box.maxY), s, g); return CGRect(x: min(p.x, q.x), y: min(p.y, q.y), width: abs(q.x - p.x), height: abs(q.y - p.y)) }.filter { CGRect(x: 0, y: 0, width: 1, height: 1).contains(CGPoint(x: $0.midX, y: $0.midY)) }
+    }
+    /// The look a photo is left with tells what is liked. Only counts when it was changed.
+    func learnTaste() {
+        guard let photo, let item = current, item.url == photo.url, let key = item.key, adj.look?.id != lookAtFirst else { return }
+        let look = adj.look?.id, a = adj, faces = shownFaces(item, adj.geometry)
+        lookAtFirst = look
+        guard look != nil else { taste.chose(nil, for: key, LookAdvisor.Traits([])); Storage.save(taste); return }
+        Task {
+            guard let t = await Task.detached(priority: .utility, operation: { LookAdvisor.traits(of: photo, a, faces: faces) }).value else { return }
+            taste.chose(look, for: key, t); Storage.save(taste)
+        }
+    }
+    func forgetTaste() { taste = Taste(); Storage.save(taste); suitedFor = nil; flash("Forgotten") }
     /// The next six, or the previous ones. After the last of a group comes the next group.
     func turnWall(_ d: Int) {
         guard let w = wall else { return }
@@ -35,7 +86,7 @@ extension AppModel {
         guard let w = wall else { return }
         let all = wallLooks(w), k = w.page * Self.onWall + i
         guard all.indices.contains(k) else { return }
-        lookCursor = "\(w.group)|\(all[k].unique)"
+        lookCursor = w.group == Self.suited ? nil : "\(w.group)|\(all[k].unique)"
         chooseLook(all[k].selection)
         wall = nil
     }
@@ -56,7 +107,7 @@ struct LookWallView: View {
                 Picker("", selection: Binding(get: { wall.group }, set: { model.wall = LookWall(group: $0) })) { ForEach(model.wallTitles, id: \.self) { Text($0).tag($0) } }.labelsHidden().fixedSize()
                 Text("\(wall.page + 1) of \(pages)").monospacedDigit().foregroundStyle(Theme.dim)
                 Spacer()
-                Text("Click one, or press its number").foregroundStyle(Theme.dim).lineLimit(1)
+                Text(wall.group == AppModel.suited ? "Learns from the looks you keep" : "Click one, or press its number").foregroundStyle(Theme.dim).lineLimit(1)
                 KeyButton(title: "Back", key: "↑") { model.turnWall(-1) }
                 KeyButton(title: "Next Six", key: "↓", prominent: true) { model.turnWall(1) }
                 KeyButton(title: "Close", key: "esc") { model.wall = nil }
@@ -73,6 +124,7 @@ struct LookWallView: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .task(id: Shown(wall: wall, photo: model.photo?.url, side: side, order: part.map(\.unique))) { await draw(part, side) }
             }.padding(.bottom, 6)
+            .overlay { if wall.group == AppModel.suited, all.isEmpty { VStack(spacing: 10) { ProgressView().controlSize(.small); Text("Trying all looks on this photo…").font(.system(size: 12.5)).foregroundStyle(Theme.dim) } } }
         }
     }
     private func cell(_ i: Int, _ e: LookEntry) -> some View {
